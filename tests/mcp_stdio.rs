@@ -4,8 +4,9 @@
 //! anything else there. Log lines on stdout break strict MCP clients, so every
 //! line the server prints to stdout must parse as a JSON-RPC message.
 //!
-//! The test is offline: it calls `engine_status` and `search` with an engine
-//! name that does not exist, so no outgoing HTTP request is made.
+//! These tests use either an unregistered engine or a loopback-only fixture.
+
+mod common;
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -27,16 +28,16 @@ struct StdioServer {
 }
 
 impl StdioServer {
-    fn start(work_dir: &std::path::Path) -> Self {
-        let config_path = work_dir.join("searxng-rs.toml");
-        std::fs::write(&config_path, DEBUG_CONFIG).expect("write test config");
-
+    fn start(work_dir: &std::path::Path, config_path: &std::path::Path) -> Self {
         let mut child = Command::new(env!("CARGO_BIN_EXE_searxng-rs"))
             .arg("--config")
-            .arg(&config_path)
+            .arg(config_path)
             .arg("mcp")
             // The server creates `searxng-rs.log` in its working directory.
             .current_dir(work_dir)
+            // Ignore inherited proxy settings for the loopback fixture.
+            .env("no_proxy", "127.0.0.1")
+            .env("NO_PROXY", "127.0.0.1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -96,7 +97,9 @@ fn tool_text(response: &Value) -> &str {
 #[test]
 fn stdio_stdout_carries_only_json_rpc() {
     let work_dir = tempfile::tempdir().expect("temp dir");
-    let mut server = StdioServer::start(work_dir.path());
+    let config_path = work_dir.path().join("searxng-rs.toml");
+    std::fs::write(&config_path, DEBUG_CONFIG).expect("write test config");
+    let mut server = StdioServer::start(work_dir.path(), &config_path);
 
     server.send(&json!({
         "jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -127,4 +130,33 @@ fn stdio_stdout_carries_only_json_rpc() {
         tool_text(&search),
         format!("no results; unknown engine: {NONEXISTENT_ENGINE}")
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn stdio_search_returns_local_json_result() {
+    let work_dir = tempfile::tempdir().expect("temp dir");
+    let (_fixture, config_path) = common::start_json_fixture(work_dir.path()).await;
+    let mut server = StdioServer::start(work_dir.path(), &config_path);
+
+    server.send(&json!({
+        "jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {
+            "protocolVersion": "2024-11-05",
+            "capabilities": {},
+            "clientInfo": {"name": "stdio-search-test", "version": "1"}
+        }
+    }));
+    let init = server.receive_response(1);
+    assert!(init["result"]["serverInfo"].is_object(), "bad initialize: {init}");
+    server.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
+
+    server.send(&json!({
+        "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+        "params": {"name": "search", "arguments": {"query": "rust", "engines": "fixture"}}
+    }));
+    let response = server.receive_response(2);
+    let results: Vec<Value> = serde_json::from_str(tool_text(&response)).expect("JSON search results");
+    assert_eq!(results.len(), 1, "{response}");
+    assert_eq!(results[0]["title"], "Fixture result");
+    assert_eq!(results[0]["url"], "https://example.com/result");
 }

@@ -35,13 +35,13 @@ struct SearchToolArgs {
     /// enabled "general" engines.
     #[serde(default)]
     engines: Option<String>,
-    /// Safe search level: 0 off, 1 moderate, 2 strict.
+    /// Safe search level: 0 off, 1 moderate, 2 strict. Omitted = server config.
     #[serde(default)]
     safesearch: Option<u8>,
     /// Language tag such as "en" or "de-DE".
     #[serde(default)]
     language: Option<String>,
-    /// Result page number (starts at 1).
+    /// Result page number (1 through the server's configured maximum).
     #[serde(default)]
     pageno: Option<u32>,
 }
@@ -77,7 +77,7 @@ impl SearchMcpServer {
         let start = Instant::now();
         tracing::info!("[CALL] mcp::search(query={:?}, engines={:?}, safesearch={:?}, language={:?}, pageno={:?})",
             args.query, args.engines, args.safesearch, args.language, args.pageno);
-        let safesearch = args.safesearch.unwrap_or(0).min(2);
+        let safesearch = args.safesearch.unwrap_or(self.search.config.search.safe_search).min(2);
         let pageno = args.pageno.unwrap_or(1);
 
         let rq = parse_query(self.search.registry(), &args.query, safesearch, pageno);
@@ -103,7 +103,11 @@ impl SearchMcpServer {
         let resp = match resp {
             Ok(r) => r,
             Err(e) => {
-                let err = ErrorData::internal_error(e.to_string(), None);
+                let err = if e.is::<crate::search::InvalidPage>() {
+                    ErrorData::invalid_params(e.to_string(), None)
+                } else {
+                    ErrorData::internal_error(e.to_string(), None)
+                };
                 tracing::warn!("[RESP] mcp::search -> error={}, time={:.3}s", e, start.elapsed().as_secs_f64());
                 return Err(err);
             }

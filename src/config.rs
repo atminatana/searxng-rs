@@ -40,6 +40,7 @@ impl Config {
     }
 
     pub fn validate(&mut self) -> Result<()> {
+        anyhow::ensure!(self.search.max_page > 0, "search.max_page must be at least 1");
         self.engines.validate()?;
         Ok(())
     }
@@ -104,6 +105,61 @@ enabled = true
         assert!(cfg.engines.is_enabled("custom_pet"));
         assert!(cfg.engines.is_enabled("my_site"));
         cfg.validate().unwrap();
+    }
+
+    #[test]
+    fn reads_safesearch_from_either_key() {
+        for key in ["safesearch", "safe_search"] {
+            let config: Config = toml::from_str(&format!("[search]\n{key} = 2")).unwrap();
+            assert_eq!(config.search.safe_search, 2, "{key} must set SafeSearch");
+        }
+    }
+
+    #[test]
+    fn reads_custom_json_engine_from_either_type_format() {
+        for kind in ["type = \"json\"", "kind = { type = \"json\" }"] {
+            let raw = format!(
+                r#"
+[[engines.custom]]
+name = "sample"
+search_url = "https://example.com/?q={{query}}"
+results_query = "items"
+{kind}
+"#
+            );
+            let config: Config = toml::from_str(&raw).unwrap();
+            assert!(matches!(config.engines.custom[0].kind, CustomEngineKind::Json));
+            assert_eq!(config.engines.custom[0].results_query.as_deref(), Some("items"));
+
+            let effective = toml::to_string(&config).unwrap();
+            let reloaded: Config = toml::from_str(&effective).unwrap();
+            assert!(matches!(reloaded.engines.custom[0].kind, CustomEngineKind::Json));
+        }
+    }
+
+    #[test]
+    fn rejects_zero_max_page() {
+        let mut config: Config = toml::from_str("[search]\nmax_page = 0").unwrap();
+        let error = config.validate().expect_err("invalid page limit was accepted");
+        assert_eq!(error.to_string(), "search.max_page must be at least 1");
+    }
+
+    #[test]
+    fn ignores_legacy_options_in_effective_config() {
+        let raw = r#"
+[server]
+allowed_formats = ["json", "csv"]
+[search]
+max_page = 2
+autocomplete = true
+"#;
+        let mut config: Config = toml::from_str(raw).unwrap();
+        config.validate().unwrap();
+        assert_eq!(config.search.max_page, 2);
+
+        let effective = toml::to_string(&config).unwrap();
+        assert!(!effective.contains("allowed_formats"));
+        assert!(!effective.contains("autocomplete"));
     }
 
     #[test]

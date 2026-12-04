@@ -3,10 +3,10 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Search {
+    #[serde(alias = "safesearch")]
     pub safe_search: u8,
     pub default_timeout: f32,
     pub max_page: u32,
-    pub autocomplete: bool,
     /// Engine suspension after a timeout / network error, seconds
     /// (SearXNG: `min(max_ban_time_on_fail, ban_time_on_fail)`); 0 disables.
     pub ban_time_on_fail: u32,
@@ -28,7 +28,6 @@ impl Default for Search {
             safe_search: 0,
             default_timeout: 5.0,
             max_page: 50,
-            autocomplete: false,
             ban_time_on_fail: 5,
             max_ban_time_on_fail: 120,
             suspended_times: SuspendedTimes::default(),

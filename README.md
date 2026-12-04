@@ -33,8 +33,8 @@ port = 8888
 max_request_timeout = 10.0
 
 [search]
-safesearch = 0
-autocomplete = false
+safesearch = 0               # default for CLI, HTTP API and MCP; can be overridden per search
+max_page = 50               # accepted result pages: 1 through max_page
 cache_ttl = 300.0            # engine results cache, seconds (0 = off)
 engine_min_interval = 1.0    # min. interval between requests to one engine (0 = off)
 ban_time_on_fail = 5         # engine suspension after a timeout / network error
@@ -66,6 +66,14 @@ url_xpath = ".//a/@href"
 title_xpath = ".//a"
 content_xpath = ".//p"
 ```
+
+For a custom JSON engine, use `type = "json"` and JSON selectors such as
+`results_query`, `url_query` and `title_query`. The older `kind = { type = "json" }`
+form and the `safe_search` spelling are also accepted.
+
+`max_page` applies to CLI, HTTP API and MCP searches. Older TOML files may still
+contain `allowed_formats` and `autocomplete`; these keys are ignored and do not
+appear in `config show`.
 
 ## CLI
 

@@ -25,6 +25,12 @@ pub mod suspension;
 pub use models::{SearchQuery};
 pub use results::ResultContainer;
 
+#[derive(Debug, thiserror::Error)]
+#[error("pageno must be between 1 and {max_page}")]
+pub(crate) struct InvalidPage {
+    max_page: u32,
+}
+
 /// Result of running one engine for a query.
 #[derive(Debug)]
 pub struct EngineOutcome {
@@ -119,6 +125,11 @@ impl SearchEngine {
 
     /// Run a search for a parsed query + resolved engine refs.
     pub async fn search(&self, query: &SearchQuery) -> Result<SearchResponse, anyhow::Error> {
+        let max_page = self.config.search.max_page;
+        if !(1..=max_page).contains(&query.pageno) {
+            return Err(InvalidPage { max_page }.into());
+        }
+
         let start = Instant::now();
         tracing::trace!(target: "searxng_rs::search", query = ?query.query, engines = ?query.enginerefs, safesearch = query.safe_search, pageno = query.pageno, languages = ?query.languages, timeout_limit = ?query.timeout_limit, redirect_to_first_result = query.redirect_to_first_result, external_bang = ?query.external_bang, disabled_engines = ?query.disabled_engines, "search request");
         // 1. External bang (!!ddg ...) → redirect, no engine queries.
@@ -474,6 +485,29 @@ mod guard_tests {
             category: "none".to_string(),
         }];
         query
+    }
+
+    #[tokio::test]
+    async fn rejects_out_of_range_pages_before_calling_engines() {
+        let mut config = quiet_config();
+        config.search.max_page = 2;
+        let (engine, search) = search_engine(vec![one_result(), one_result()], config);
+        let mut query = query();
+
+        for pageno in [0, 3] {
+            query.pageno = pageno;
+            let response = search.search(&query).await;
+            assert_eq!(engine.calls(), 0, "page {pageno} reached the engine");
+            let error = response.expect_err("out-of-range page was accepted");
+            assert_eq!(error.to_string(), "pageno must be between 1 and 2");
+        }
+
+        for pageno in [1, 2] {
+            query.pageno = pageno;
+            let response = search.search(&query).await.expect("valid page");
+            assert_eq!(response.results.len(), 1);
+        }
+        assert_eq!(engine.calls(), 2);
     }
 
     #[tokio::test]

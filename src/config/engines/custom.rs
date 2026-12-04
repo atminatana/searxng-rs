@@ -1,4 +1,5 @@
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
@@ -18,7 +19,7 @@ pub struct CustomEngine {
     pub weight: f32,
     #[serde(default)]
     pub categories: Vec<String>,
-    #[serde(default)]
+    #[serde(flatten, deserialize_with = "deserialize_kind", serialize_with = "serialize_kind")]
     pub kind: CustomEngineKind,
     /// URL template with `{query}` / `{pageno}` placeholders, e.g.
     /// `https://example.com/search?q={query}&page={pageno}`
@@ -41,4 +42,32 @@ impl CustomEngine {
     pub fn is_xpath(&self) -> bool {
         matches!(self.kind, CustomEngineKind::Xpath)
     }
+}
+
+#[derive(Deserialize, Serialize)]
+struct KindFields {
+    kind: Option<CustomEngineKind>,
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    inline_type: Option<String>,
+}
+
+fn deserialize_kind<'de, D: Deserializer<'de>>(deserializer: D) -> Result<CustomEngineKind, D::Error> {
+    let fields = KindFields::deserialize(deserializer)?;
+    // Preserve the selection of existing configurations with an explicit kind.
+    if let Some(kind) = fields.kind {
+        return Ok(kind);
+    }
+    match fields.inline_type.as_deref() {
+        None | Some("xpath") => Ok(CustomEngineKind::Xpath),
+        Some("json") => Ok(CustomEngineKind::Json),
+        Some(other) => Err(D::Error::unknown_variant(other, &["xpath", "json"])),
+    }
+}
+
+fn serialize_kind<S: Serializer>(kind: &CustomEngineKind, serializer: S) -> Result<S::Ok, S::Error> {
+    KindFields {
+        kind: Some(kind.clone()),
+        inline_type: None,
+    }
+    .serialize(serializer)
 }

@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 
 use crate::config::Config;
 use crate::engine::EngineRegistry;
-use crate::search::{parse_query, SearchEngine, SearchQuery, SearchResponse};
+use crate::search::{parse_query, InvalidPage, SearchEngine, SearchQuery, SearchResponse};
 
 /// Shared application state.
 #[derive(Clone)]
@@ -138,12 +138,13 @@ async fn search(
     let resp = match state.search.search(&sq).await {
         Ok(r) => r,
         Err(e) => {
-            let resp = (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({"error": e.to_string()})),
-            )
-                .into_response();
-            tracing::warn!("[RESP] api::search -> 500, time={:.3}s", start.elapsed().as_secs_f64());
+            let status = if e.is::<InvalidPage>() {
+                StatusCode::BAD_REQUEST
+            } else {
+                StatusCode::INTERNAL_SERVER_ERROR
+            };
+            let resp = (status, Json(json!({"error": e.to_string()}))).into_response();
+            tracing::warn!("[RESP] api::search -> {}, time={:.3}s", status.as_u16(), start.elapsed().as_secs_f64());
             return resp;
         }
     };

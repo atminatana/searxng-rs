@@ -63,9 +63,9 @@ enum Command {
         /// Print the full response as JSON instead of plain text.
         #[arg(long)]
         json: bool,
-        /// Safe search level: 0 = off, 1 = moderate, 2 = strict.
-        #[arg(long, default_value_t = 0, value_name = "LEVEL")]
-        safesearch: u8,
+        /// Safe search level: 0 = off, 1 = moderate, 2 = strict. Default: config.
+        #[arg(long, value_name = "LEVEL")]
+        safesearch: Option<u8>,
         /// Result page number, starting at 1.
         #[arg(long, default_value_t = 1, value_name = "N")]
         pageno: u32,
@@ -158,6 +158,7 @@ async fn main() -> anyhow::Result<()> {
             safesearch,
             pageno,
         } => {
+            let safesearch = safesearch.unwrap_or(config.search.safe_search.min(2));
             let rq = parse_query(&registry, &query, safesearch, pageno);
             let mut sq = SearchQuery::simple(rq.get_query(), safesearch);
             sq.languages = rq.languages.clone();

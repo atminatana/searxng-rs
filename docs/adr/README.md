@@ -6,3 +6,5 @@
 | [0002](0002-engine-result-cache.md) | Кэш результатов движков (TTL + лимит записей) | Accepted |
 | [0003](0003-engine-rate-limit.md) | Минимальный интервал между запросами к одному движку | Accepted |
 | [0004](0004-config-sections.md) | Разбиение конфигурации по секциям | Accepted |
+| [0005](0005-search-page-limit.md) | Общая проверка номера страницы | Accepted |
+| [0006](0006-cross-platform-offline-ci.md) | CI на Windows и Linux с локальными источниками | Accepted |

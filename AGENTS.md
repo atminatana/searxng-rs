@@ -40,7 +40,8 @@ src/
   mcp/
     mod.rs              - Model Context Protocol server (stdio + Streamable HTTP)
 tests/
-  mcp_stdio.rs          - integration test: stdio MCP transport (stdout = JSON-RPC only)
+  http_search.rs        - HTTP search against a local custom JSON engine
+  mcp_stdio.rs          - stdio transport and search against a local custom JSON engine
 docs/
   adr/                  - Architecture Decision Records (index: adr/README.md)
   spec|plans|done|test|verify/ - lifecycle artifacts of significant tasks (id = YYYY-MM-DD-slug)
@@ -54,7 +55,7 @@ test_mcp_stdio.py       - live MCP check over stdio (stdlib only)
 ```bash
 cargo build                   # must be warning-free
 cargo clippy --all-targets    # must be 0 warnings / 0 errors
-cargo test                    # 117 tests (116 unit + 1 integration), all offline
+cargo test                    # 124 tests (121 unit + 3 integration), all offline
 cargo run -- search "rust programming" [-e bing,duckduckgo] [--json]
 cargo run -- serve            # JSON API + Streamable HTTP MCP on 127.0.0.1:8888
 cargo run -- serve --bind 0.0.0.0 --port 8080
@@ -72,7 +73,9 @@ python test_mcp.py http://host:port/mcp         # serve on another address
 
 Tests are offline: HTTP behaviour is tested against a loopback echo server, the
 rate limiter on tokio virtual time (`start_paused`, dev-dependency feature
-`test-util`). Live-but-unreliable network verification should be done sparingly:
+`test-util`), and HTTP API/MCP search against a loopback JSON fixture. GitHub
+Actions runs the locked build, Clippy and tests on Windows and Linux.
+Live-but-unreliable network verification should be done sparingly:
 engines block rapid repeated scraping, and a blocked engine is then suspended by
 the server itself (see "Trust guards").
 
@@ -91,6 +94,13 @@ optional and falls back to built-in defaults. Sections: `[general]`,
 `[server]`, `[search]`, `[search.suspended_times]`, `[outgoing]`, `[mcp]`,
 `[engines]`, and `[[engines.custom]]` for XPath/JSON engines configured
 entirely in TOML. Engine tuning supports `enabled`, `weight`, `timeout`.
+
+`[search].safesearch` (also `safe_search`) is the default for CLI, HTTP API
+and MCP searches without an explicit level. For custom engines, `type`
+selects `xpath` or `json`; the legacy `kind` table also works.
+
+`[search].max_page` sets the inclusive page limit for CLI, HTTP API and MCP.
+Legacy `allowed_formats` and `autocomplete` settings are ignored.
 
 **`[engines]` replaces the built-in engine list entirely**: an engine missing
 from the section is not registered, and MCP reports it as `unknown engine`.
@@ -182,7 +192,7 @@ project (`src/engine/engines/<name>.rs` + registration in the engine registry),
 
 ## Status / notes
 
-- Build clean, `cargo clippy` clean, 117 tests pass.
+- Build clean, `cargo clippy` clean, 124 tests pass.
 - Live e2e verified 2026-10-07: CLI `search`, `/healthz`, `/search`, MCP stdio
   and Streamable HTTP (`serve`) `initialize` / `tools/list` /
   `tools/call` for both tools; cache hit, rate-limit wait and suspension

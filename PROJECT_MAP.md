@@ -42,7 +42,7 @@ docs/
 ```bash
 cargo build                  # warning-free
 cargo clippy --all-targets    # 0 warnings / 0 errors
-cargo test                    # 115 unit + 1 integration (tests/mcp_stdio.rs), all offline
+cargo test                    # 121 unit + 3 integration, без внешней сети
 cargo run -- search "query"
 cargo run -- serve            # JSON API + Streamable HTTP MCP on 127.0.0.1:8888
 cargo run -- mcp              # MCP stdio server
@@ -73,7 +73,10 @@ python test_mcp_stdio.py --config searxng-rs.toml [--engines bing]   # mcp (stdi
 - bing: локаль передаётся только как `setlang=<основной язык>`, без `mkt` и `cc` — отступление от SearXNG, см. [ADR 0001](docs/adr/0001-bing-locale-setlang-only.md).
 - Язык `all` (любой регистр, MCP `language`, API или `:all` в запросе) и пустой язык = язык не задан: `EngineParams::language()` возвращает `None`, `:all` вырезается из текста запроса.
 - MCP `engine_status`: описание больше не перечисляет все модули, а говорит, что список берётся из конфига и только эти имена допустимы в `search`. Вывод отсортирован по популярности сервиса (`ENGINES_BY_POPULARITY` в `src/mcp/mod.rs`, все 21 встроенный модуль); движки вне списка (custom) — в конце по алфавиту.
-- Сборка чистая, clippy чистая, 117 тестов проходят (116 unit + интеграционный `tests/mcp_stdio.rs`).
+- Сборка чистая, clippy чистая, 124 теста проходят (121 модульный и 3 интеграционных).
+- GitHub Actions запускает сборку, Clippy и тесты на Windows и Linux; сквозные тесты HTTP API и MCP stdio используют локальный JSON-движок ([ADR 0006](docs/adr/0006-cross-platform-offline-ci.md)).
+- Лимит `search.max_page` применяется в CLI, API и MCP до вызова движков ([ADR 0005](docs/adr/0005-search-page-limit.md)). Старые `allowed_formats` и `autocomplete` игнорируются.
+- `[search].safesearch` (также `safe_search`) задаёт уровень SafeSearch для CLI, API и MCP при отсутствии явного значения. `[[engines.custom]].type` выбирает XPath или JSON; прежняя таблица `kind` тоже поддерживается.
 - DuckDuckGo: движок запрашивает только первую страницу. Для следующих возвращает `pagination is not supported` без приостановки; CAPTCHA от сервиса по-прежнему приостанавливает движок.
 - Доверие поисковиков (задача `2026-10-07-engine-trust`): движок после CAPTCHA/403/429/тайм-аута приостанавливается на время из `[search.suspended_times]` / `ban_time_on_fail` (порт SearXNG; успех сбрасывает счётчик; клиент MCP видит `engine suspended: <причина>; Ns left`); результаты движков кэшируются (`cache_ttl`, `cache_max_entries`, ADR 0002); запросы к одному движку разделены `engine_min_interval` (ADR 0003); HTTP-клиент хранит cookie сайтов и сливает их с явными cookie движков; заголовки навигации Firefox и User-Agent без приписки (как `gen_useragent()` в SearXNG).
 - MCP `search` без результатов: `no results[; unknown engine: <имена не из реестра>][; engine errors: <engine>: <причина>; ...]` (ошибки отсортированы по имени движка); без проблем — просто `no results`. При наличии результатов ответ — JSON-массив, как раньше. Параметр `engines`: явный список имеет приоритет; пустые имена (лишние запятые) отбрасываются; отсутствие, пустая/пробельная строка и список без имён равнозначны — берутся `!bang` из запроса, иначе включённые движки general (`select_engine_refs` в `src/mcp/mod.rs`).

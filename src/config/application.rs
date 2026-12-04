@@ -30,7 +30,6 @@ pub struct Server {
     pub bind_address: String,
     pub port: u16,
     pub max_request_timeout: f32,
-    pub allowed_formats: Vec<String>,
 }
 
 impl Default for Server {
@@ -39,7 +38,6 @@ impl Default for Server {
             bind_address: "127.0.0.1".to_string(),
             port: 8888,
             max_request_timeout: 10.0,
-            allowed_formats: vec!["json".to_string()],
         }
     }
 }
