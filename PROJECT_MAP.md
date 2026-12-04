@@ -8,7 +8,8 @@
 src/
   lib.rs                — wiring модулей (api, config, engine, mcp, query, search)
   main.rs               — CLI entry point (search / serve / mcp / engines / config) + init_tracing
-  config.rs             — TOML конфигурация + дефолты
+  config.rs             — загрузка TOML, Config и публичные типы
+  config/               — настройки приложения, поиска и движков по секциям
   query.rs              — Парсинг !bang / :filter / <timeout>
   engine/
     mod.rs              — Engine trait, EngineError, registry
@@ -66,6 +67,7 @@ python test_mcp_stdio.py --config searxng-rs.toml [--engines bing]   # mcp (stdi
 - Детали в `docs/server-logging.md`
 
 ## Статус
+- Конфигурация разделена на внутренние модули; публичные пути `config::*` сохранены ([ADR 0004](docs/adr/0004-config-sections.md)).
 - `searxng-rs.toml`: в `[engines]` 13 рабочих движков (секция заменяет встроенный список целиком; движок вне её не регистрируется и в MCP даёт `unknown engine`). По умолчанию опрашиваются движки категории general (bing, duckduckgo, wikipedia, yandex, naver), it/news/images — только по явному запросу.
 - 2026-10-07 из конфига убраны нерабочие из текущей сети: google, google_news, google_images (403), baidu, startpage (CAPTCHA), pypi (JS-challenge), brave, yahoo (тайм-ауты). Код движков сохранён — вернуть строкой в `[engines]`.
 - bing: локаль передаётся только как `setlang=<основной язык>`, без `mkt` и `cc` — отступление от SearXNG, см. [ADR 0001](docs/adr/0001-bing-locale-setlang-only.md).

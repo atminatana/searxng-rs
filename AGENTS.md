@@ -13,7 +13,8 @@ src/
   lib.rs                - module wiring (api, config, engine, mcp, query, search)
   main.rs               - CLI entry point (search / serve / mcp / engines / config show)
                           + tracing setup (console + searxng-rs.log)
-  config.rs             - typed TOML configuration + defaults (incl. [search] trust guards)
+  config.rs             - TOML loading, Config, and public config types
+  config/               - application, search, and engine config sections (ADR 0004)
   query.rs              - RawTextQuery: parsing of !bang / :filter / <timeout> syntax
   engine/
     mod.rs              - Engine trait, EngineError, EngineParams, EngineSpec, registry

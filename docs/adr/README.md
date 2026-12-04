@@ -5,3 +5,4 @@
 | [0001](0001-bing-locale-setlang-only.md) | Bing — локаль только через `setlang`, без `mkt` и `cc` | Accepted |
 | [0002](0002-engine-result-cache.md) | Кэш результатов движков (TTL + лимит записей) | Accepted |
 | [0003](0003-engine-rate-limit.md) | Минимальный интервал между запросами к одному движку | Accepted |
+| [0004](0004-config-sections.md) | Разбиение конфигурации по секциям | Accepted |
