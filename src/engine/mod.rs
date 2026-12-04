@@ -80,6 +80,8 @@ pub enum EngineError {
     TooManyRequests,
     #[error("engine returned no results")]
     NoResults,
+    #[error("pagination is not supported")]
+    PaginationUnsupported,
     #[error("engine suspended: {reason}; {remaining_secs}s left")]
     Suspended { reason: String, remaining_secs: u64 },
     #[error("rate limited: next request to this engine allowed in {0:.1}s")]

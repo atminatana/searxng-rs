@@ -492,6 +492,26 @@ mod guard_tests {
     }
 
     #[tokio::test]
+    async fn duckduckgo_pagination_error_does_not_suspend_engine() {
+        let config = Arc::new(quiet_config());
+        let client = HttpClient::new(&config.outgoing).expect("http client");
+        let registry = Arc::new(EngineRegistry::from_config(&config, &client));
+        let search = SearchEngine::new(registry, client, config);
+        let mut query = SearchQuery::simple("rust", 0);
+        query.enginerefs.push(EngineRef {
+            name: "duckduckgo".to_string(),
+            category: "general".to_string(),
+        });
+        query.pageno = 2;
+
+        let response = search.search(&query).await.expect("search");
+        let error = response.outcomes[0].error.as_ref().expect("pagination error");
+
+        assert_eq!(search.suspensions.continuous_errors("duckduckgo"), 0);
+        assert_eq!(error.to_string(), "pagination is not supported");
+    }
+
+    #[tokio::test]
     async fn success_resets_the_error_count() {
         let mut config = quiet_config();
         config.search.suspended_times.captcha = 0;

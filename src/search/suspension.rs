@@ -93,6 +93,7 @@ pub fn suspension_time(error: &EngineError, search: &Search) -> Option<Duration>
         }
         EngineError::Parse(_)
         | EngineError::NoResults
+        | EngineError::PaginationUnsupported
         | EngineError::Suspended { .. }
         | EngineError::RateLimited(_) => return None,
     };

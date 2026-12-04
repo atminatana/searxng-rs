@@ -61,9 +61,8 @@ impl Engine for DuckDuckGoEngine {
             .unwrap_or_else(|| "wt-wt".to_string());
         form.push(("kl", kl));
         if params.pageno > 1 {
-            // vqd is required for follow-up pages; without it we risk being
-            // flagged as a bot (see `duckduckgo.py`).
-            return Err(EngineError::Captcha);
+            // Follow-up pages require a vqd token (see `duckduckgo.py`).
+            return Err(EngineError::PaginationUnsupported);
         }
 
         let resp = client

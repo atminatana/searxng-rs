@@ -54,7 +54,7 @@ test_mcp_stdio.py       - live MCP check over stdio (stdlib only)
 ```bash
 cargo build                   # must be warning-free
 cargo clippy --all-targets    # must be 0 warnings / 0 errors
-cargo test                    # 116 tests (115 unit + 1 integration), all offline
+cargo test                    # 117 tests (116 unit + 1 integration), all offline
 cargo run -- search "rust programming" [-e bing,duckduckgo] [--json]
 cargo run -- serve            # JSON API + Streamable HTTP MCP on 127.0.0.1:8888
 cargo run -- serve --bind 0.0.0.0 --port 8080
@@ -112,8 +112,9 @@ language".
   with a market/country Bing returns an empty "There are no results" page).
 - **brave**, **yandex**, **yahoo**, **startpage** send explicit cookies; these
   are merged with the cookies the site itself set (cookie jar).
-- **duckduckgo**: HTTP 202 / "anomaly" page is mapped to `EngineError::Captcha`.
-  DDG challenges this IP intermittently after heavy use.
+- **duckduckgo**: the "anomaly" page is mapped to `EngineError::Captcha`.
+  Only the first results page is supported; later pages return a pagination
+  error without suspending the engine.
 
 ### Trust guards (task `2026-10-07-engine-trust`)
 
@@ -181,7 +182,7 @@ project (`src/engine/engines/<name>.rs` + registration in the engine registry),
 
 ## Status / notes
 
-- Build clean, `cargo clippy` clean, 116 tests pass.
+- Build clean, `cargo clippy` clean, 117 tests pass.
 - Live e2e verified 2026-10-07: CLI `search`, `/healthz`, `/search`, MCP stdio
   and Streamable HTTP (`serve`) `initialize` / `tools/list` /
   `tools/call` for both tools; cache hit, rate-limit wait and suspension
