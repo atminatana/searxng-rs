@@ -49,12 +49,36 @@ fn lang_to_domain(lang: &str) -> String {
 
 fn yahoo_language(lang: &str) -> String {
     match lang {
-        "ar" => "ar", "bg" => "bg", "cs" => "cs", "da" => "da", "de" => "de",
-        "el" => "el", "en" => "en", "es" => "es", "et" => "et", "fi" => "fi",
-        "fr" => "fr", "he" => "he", "hr" => "hr", "hu" => "hu", "it" => "it",
-        "ja" => "ja", "ko" => "ko", "lt" => "lt", "lv" => "lv", "nl" => "nl",
-        "no" => "no", "pl" => "pl", "pt" => "pt", "ro" => "ro", "ru" => "ru",
-        "sk" => "sk", "sl" => "sl", "sv" => "sv", "th" => "th", "tr" => "tr",
+        "ar" => "ar",
+        "bg" => "bg",
+        "cs" => "cs",
+        "da" => "da",
+        "de" => "de",
+        "el" => "el",
+        "en" => "en",
+        "es" => "es",
+        "et" => "et",
+        "fi" => "fi",
+        "fr" => "fr",
+        "he" => "he",
+        "hr" => "hr",
+        "hu" => "hu",
+        "it" => "it",
+        "ja" => "ja",
+        "ko" => "ko",
+        "lt" => "lt",
+        "lv" => "lv",
+        "nl" => "nl",
+        "no" => "no",
+        "pl" => "pl",
+        "pt" => "pt",
+        "ro" => "ro",
+        "ru" => "ru",
+        "sk" => "sk",
+        "sl" => "sl",
+        "sv" => "sv",
+        "th" => "th",
+        "tr" => "tr",
         "zh" | "zh-CN" | "zh_Hans" => "zh_chs",
         "zh-HK" | "zh-TW" | "zh_Hant" => "zh_cht",
         _ => "any",
@@ -120,8 +144,7 @@ impl Engine for YahooEngine {
             SAFESEARCH_MAP[(params.safesearch as usize).min(2)]
         );
 
-        let domain = region2domain(region.as_deref())
-            .unwrap_or_else(|| lang_to_domain(&lang));
+        let domain = region2domain(region.as_deref()).unwrap_or_else(|| lang_to_domain(&lang));
         let qs = urlencode_pairs(&url_params);
         let url = format!("https://{domain}/search?{qs}");
 
@@ -140,7 +163,11 @@ impl Engine for YahooEngine {
             .await
             .map_err(|e| EngineError::Request(e.to_string()))?;
 
-        Ok(parse_results(&body, &self.base.name, domain == "search.yahoo.com"))
+        Ok(parse_results(
+            &body,
+            &self.base.name,
+            domain == "search.yahoo.com",
+        ))
     }
 }
 
@@ -201,7 +228,9 @@ fn parse_results(body: &str, engine_name: &str, root_domain: bool) -> EngineResu
                 .next()
         };
         let Some(link) = link else { continue };
-        let Some(raw_url) = attr(&link, "href") else { continue };
+        let Some(raw_url) = attr(&link, "href") else {
+            continue;
+        };
         if raw_url.is_empty() {
             continue;
         }
@@ -213,7 +242,10 @@ fn parse_results(body: &str, engine_name: &str, root_domain: bool) -> EngineResu
                 .map(|e| text_of(&e))
                 .unwrap_or_default()
         } else {
-            link.value().attr("aria-label").map(|s| s.to_string()).unwrap_or_default()
+            link.value()
+                .attr("aria-label")
+                .map(|s| s.to_string())
+                .unwrap_or_default()
         };
         if title.trim().is_empty() {
             continue;
@@ -248,7 +280,8 @@ mod tests {
 
     #[test]
     fn unescapes_tracking_url() {
-        let raw = "https://r.search.yahoo.com/_ylt=.../RU=https%3A%2F%2Frust-lang.org%2Fdoc/RK=2/RS=abc";
+        let raw =
+            "https://r.search.yahoo.com/_ylt=.../RU=https%3A%2F%2Frust-lang.org%2Fdoc/RK=2/RS=abc";
         let parsed = parse_url(raw);
         assert_eq!(parsed, "https://rust-lang.org/doc");
     }

@@ -91,12 +91,22 @@ impl ResultCache {
             };
             state.entries.remove(&oldest);
         }
-        state.entries.insert(key.clone(), Entry { results, inserted_at: now });
+        state.entries.insert(
+            key.clone(),
+            Entry {
+                results,
+                inserted_at: now,
+            },
+        );
         state.order.push_back(key);
     }
 
     pub fn len(&self) -> usize {
-        self.state.lock().expect("result cache poisoned").entries.len()
+        self.state
+            .lock()
+            .expect("result cache poisoned")
+            .entries
+            .len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -162,7 +172,11 @@ mod tests {
         other_safesearch.safesearch = 2;
 
         let key = CacheKey::new("bing", &base);
-        assert_eq!(key, CacheKey::new("bing", &all_language), "\"all\" is no language");
+        assert_eq!(
+            key,
+            CacheKey::new("bing", &all_language),
+            "\"all\" is no language"
+        );
         assert_ne!(key, CacheKey::new("duckduckgo", &base));
         assert_ne!(key, CacheKey::new("bing", &params("rust lang")));
         assert_ne!(key, CacheKey::new("bing", &other_language));
@@ -177,8 +191,14 @@ mod tests {
         let key = CacheKey::new("bing", &params("rust"));
 
         cache.insert(key.clone(), results("https://a"), now);
-        assert_eq!(cache.get(&key, now + 9 * SECOND).map(|r| r.results.len()), Some(1));
-        assert!(cache.get(&key, now + 10 * SECOND).is_none(), "ttl is exclusive");
+        assert_eq!(
+            cache.get(&key, now + 9 * SECOND).map(|r| r.results.len()),
+            Some(1)
+        );
+        assert!(
+            cache.get(&key, now + 10 * SECOND).is_none(),
+            "ttl is exclusive"
+        );
     }
 
     #[test]
@@ -195,7 +215,10 @@ mod tests {
         }
 
         assert_eq!(cache.len(), 2);
-        assert!(cache.get(&keys[0], now + 3 * SECOND).is_none(), "oldest evicted");
+        assert!(
+            cache.get(&keys[0], now + 3 * SECOND).is_none(),
+            "oldest evicted"
+        );
         assert!(cache.get(&keys[1], now + 3 * SECOND).is_some());
         assert!(cache.get(&keys[2], now + 3 * SECOND).is_some());
     }
@@ -227,14 +250,20 @@ mod tests {
         cache.insert(new, results("https://x"), now + 11 * SECOND);
 
         assert_eq!(cache.len(), 2);
-        assert!(cache.get(&kept, now + 11 * SECOND).is_some(), "fresh entry survives");
+        assert!(
+            cache.get(&kept, now + 11 * SECOND).is_some(),
+            "fresh entry survives"
+        );
     }
 
     #[test]
     fn zero_ttl_or_zero_capacity_disables_the_cache() {
         let now = Instant::now();
         let key = CacheKey::new("bing", &params("rust"));
-        for cache in [ResultCache::new(Duration::ZERO, 100), ResultCache::new(10 * SECOND, 0)] {
+        for cache in [
+            ResultCache::new(Duration::ZERO, 100),
+            ResultCache::new(10 * SECOND, 0),
+        ] {
             assert!(!cache.is_enabled());
             cache.insert(key.clone(), results("https://x"), now);
             assert!(cache.is_empty());

@@ -12,3 +12,4 @@
 | [0008](0008-mcp-search-diagnostics.md) | Диагностика MCP по явному запросу | Accepted |
 | [0009](0009-wikipedia-user-agent.md) | Идентификация клиента для Wikipedia | Accepted |
 | [0010](0010-wikidata-entity-search.md) | Поиск сущностей Wikidata через Action API | Accepted |
+| [0011](0011-refactor-large-files.md) | Разделение крупных файлов по ответственности | Accepted |

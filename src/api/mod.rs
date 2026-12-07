@@ -87,7 +87,10 @@ async fn search(
     let start = Instant::now();
     tracing::info!("[CALL] api::search(q={:?}, format={:?}, safesearch={:?}, pageno={:?}, engines={:?}, language={:?})",
         params.q, params.format, params.safesearch, params.pageno, params.engines, params.language);
-    let safesearch = params.safesearch.unwrap_or(state.config.search.safe_search).min(2);
+    let safesearch = params
+        .safesearch
+        .unwrap_or(state.config.search.safe_search)
+        .min(2);
     let pageno = params.pageno.unwrap_or(1);
 
     if let Some(format) = &params.format {
@@ -97,7 +100,10 @@ async fn search(
                 Json(json!({"error": format!("format '{format}' is not supported, only 'json'")})),
             )
                 .into_response();
-            tracing::warn!("[RESP] api::search -> 400, time={:.3}s", start.elapsed().as_secs_f64());
+            tracing::warn!(
+                "[RESP] api::search -> 400, time={:.3}s",
+                start.elapsed().as_secs_f64()
+            );
             return resp;
         }
     }
@@ -120,7 +126,10 @@ async fn search(
             Json(json!({"error": "query parameter 'q' is required"})),
         )
             .into_response();
-        tracing::warn!("[RESP] api::search -> 400, time={:.3}s", start.elapsed().as_secs_f64());
+        tracing::warn!(
+            "[RESP] api::search -> 400, time={:.3}s",
+            start.elapsed().as_secs_f64()
+        );
         return resp;
     }
 
@@ -133,20 +142,32 @@ async fn search(
                 StatusCode::INTERNAL_SERVER_ERROR
             };
             let resp = (status, Json(json!({"error": e.to_string()}))).into_response();
-            tracing::warn!("[RESP] api::search -> {}, time={:.3}s", status.as_u16(), start.elapsed().as_secs_f64());
+            tracing::warn!(
+                "[RESP] api::search -> {}, time={:.3}s",
+                status.as_u16(),
+                start.elapsed().as_secs_f64()
+            );
             return resp;
         }
     };
 
     if let Some(url) = &resp.redirect_url {
         let r = Json(json!({"redirect": url})).into_response();
-        tracing::info!("[RESP] api::search -> 302, redirect={}, time={:.3}s", url, start.elapsed().as_secs_f64());
+        tracing::info!(
+            "[RESP] api::search -> 302, redirect={}, time={:.3}s",
+            url,
+            start.elapsed().as_secs_f64()
+        );
         return r;
     }
 
     let payload = search_api_payload(&sq.query, &resp);
     let r = Json(payload).into_response();
-    tracing::info!("[RESP] api::search -> 200, results={}, time={:.3}s", resp.results.len(), start.elapsed().as_secs_f64());
+    tracing::info!(
+        "[RESP] api::search -> 200, results={}, time={:.3}s",
+        resp.results.len(),
+        start.elapsed().as_secs_f64()
+    );
     r
 }
 

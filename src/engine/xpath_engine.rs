@@ -157,7 +157,10 @@ impl XpathEngine {
         let context = Context::new();
         let value = xp.evaluate(&context, node).ok()?;
         match value {
-            Value::Nodeset(set) => set.document_order_first().map(|n| n.string_value()).filter(|s| !s.is_empty()),
+            Value::Nodeset(set) => set
+                .document_order_first()
+                .map(|n| n.string_value())
+                .filter(|s| !s.is_empty()),
             Value::String(s) if !s.is_empty() => Some(s),
             Value::Number(n) => Some(n.to_string()),
             _ => None,
@@ -166,7 +169,11 @@ impl XpathEngine {
 }
 
 fn build_url(template: &str, query: &str, pageno: u32) -> String {
-    let mut url = template.replace("{query}", &percent_encoding::utf8_percent_encode(query, percent_encoding::NON_ALPHANUMERIC).to_string());
+    let mut url = template.replace(
+        "{query}",
+        &percent_encoding::utf8_percent_encode(query, percent_encoding::NON_ALPHANUMERIC)
+            .to_string(),
+    );
     url = url.replace("{pageno}", &pageno.to_string());
     url
 }

@@ -79,7 +79,11 @@ fn urlencode(s: &str) -> String {
 
 fn parse_results(json: &Value, engine_name: &str) -> EngineResults {
     let mut out = EngineResults::default();
-    let crates = json.get("crates").and_then(|c| c.as_array()).cloned().unwrap_or_default();
+    let crates = json
+        .get("crates")
+        .and_then(|c| c.as_array())
+        .cloned()
+        .unwrap_or_default();
 
     for crate_ in crates {
         let Some(name) = crate_.get("name").and_then(|v| v.as_str()) else {
@@ -96,9 +100,16 @@ fn parse_results(json: &Value, engine_name: &str) -> EngineResults {
         out.add(SearchResult {
             url: format!("https://crates.io/crates/{name}"),
             title: name.to_string(),
-            content: crate_.get("description").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            content: crate_
+                .get("description")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
             engine: engine_name.to_string(),
-            published_date: crate_.get("updated_at").and_then(|v| v.as_str()).map(|s| s.to_string()),
+            published_date: crate_
+                .get("updated_at")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
             ..Default::default()
         });
         let _ = version;

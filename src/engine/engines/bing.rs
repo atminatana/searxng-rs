@@ -81,10 +81,14 @@ impl Engine for BingEngine {
             .map_err(|e| EngineError::Request(e.to_string()))?;
 
         tracing::info!("[RESP] engine::bing body_len={}, url={}", body.len(), url);
-        
+
         let results = parse_results(&body, &self.base.name);
-        tracing::info!("[RESP] engine::bing results={}, url={}", results.results.len(), url);
-        
+        tracing::info!(
+            "[RESP] engine::bing results={}, url={}",
+            results.results.len(),
+            url
+        );
+
         Ok(results)
     }
 }
@@ -115,9 +119,7 @@ fn google_encode(s: &str) -> String {
 /// in `bing.py`).
 fn decode_bing_redirect(href: &str) -> Option<String> {
     let stripped = href.strip_prefix("https://www.bing.com/ck/a?")?;
-    let u_val = stripped
-        .split('&')
-        .find_map(|kv| kv.strip_prefix("u="))?;
+    let u_val = stripped.split('&').find_map(|kv| kv.strip_prefix("u="))?;
     if let Some(encoded) = u_val.strip_prefix("a1") {
         let mut encoded = encoded.to_string();
         // base64url without padding

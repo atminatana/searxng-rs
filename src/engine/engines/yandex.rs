@@ -54,7 +54,11 @@ impl Engine for YandexEngine {
         let url = build_url(&params.query, params.language(), params.pageno);
 
         let resp = client
-            .get_with(&url, params.language(), &[("yp".to_string(), YP_VALUE.to_string())])
+            .get_with(
+                &url,
+                params.language(),
+                &[("yp".to_string(), YP_VALUE.to_string())],
+            )
             .await
             .map_err(|e| EngineError::Request(e.to_string()))?;
 
@@ -98,7 +102,8 @@ fn build_url(query: &str, lang: Option<&str>, pageno: u32) -> String {
 fn is_captcha(resp: &reqwest::Response) -> bool {
     resp.headers()
         .get("x-yandex-captcha")
-        .and_then(|v| v.to_str().ok()) == Some("captcha")
+        .and_then(|v| v.to_str().ok())
+        == Some("captcha")
 }
 
 fn urlencode_pairs(pairs: &[(String, String)]) -> String {

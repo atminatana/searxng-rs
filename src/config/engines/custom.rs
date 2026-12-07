@@ -19,7 +19,11 @@ pub struct CustomEngine {
     pub weight: f32,
     #[serde(default)]
     pub categories: Vec<String>,
-    #[serde(flatten, deserialize_with = "deserialize_kind", serialize_with = "serialize_kind")]
+    #[serde(
+        flatten,
+        deserialize_with = "deserialize_kind",
+        serialize_with = "serialize_kind"
+    )]
     pub kind: CustomEngineKind,
     /// URL template with `{query}` / `{pageno}` placeholders, e.g.
     /// `https://example.com/search?q={query}&page={pageno}`
@@ -51,7 +55,9 @@ struct KindFields {
     inline_type: Option<String>,
 }
 
-fn deserialize_kind<'de, D: Deserializer<'de>>(deserializer: D) -> Result<CustomEngineKind, D::Error> {
+fn deserialize_kind<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<CustomEngineKind, D::Error> {
     let fields = KindFields::deserialize(deserializer)?;
     // Preserve the selection of existing configurations with an explicit kind.
     if let Some(kind) = fields.kind {
@@ -64,7 +70,10 @@ fn deserialize_kind<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Custom
     }
 }
 
-fn serialize_kind<S: Serializer>(kind: &CustomEngineKind, serializer: S) -> Result<S::Ok, S::Error> {
+fn serialize_kind<S: Serializer>(
+    kind: &CustomEngineKind,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
     KindFields {
         kind: Some(kind.clone()),
         inline_type: None,

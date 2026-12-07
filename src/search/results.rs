@@ -45,7 +45,11 @@ impl ResultContainer {
         }
         // If a result with the same url exists already, merge engine refs.
         if let Some(key) = dedup_key(&r) {
-            if let Some(existing) = self.results.iter_mut().find(|e| dedup_key(e) == Some(key.clone())) {
+            if let Some(existing) = self
+                .results
+                .iter_mut()
+                .find(|e| dedup_key(e) == Some(key.clone()))
+            {
                 tracing::trace!(target: "searxng_rs::search", dedup_key = ?key, engine = ?r.engine, url = ?r.url, action = "merge", engines = ?existing.engines, "dedup merge");
                 if !existing.engines.contains(&r.engine) {
                     existing.engines.push(r.engine.clone());
@@ -106,7 +110,10 @@ mod tests {
         c.add(result("https://example.com/a?x=1", "google", 10.0));
         c.add(result("http://www.example.com/a?x=1", "bing", 5.0));
         assert_eq!(c.results.len(), 1);
-        assert_eq!(c.results[0].engines, vec!["google".to_string(), "bing".to_string()]);
+        assert_eq!(
+            c.results[0].engines,
+            vec!["google".to_string(), "bing".to_string()]
+        );
         assert_eq!(c.results[0].score, 10.0);
     }
 

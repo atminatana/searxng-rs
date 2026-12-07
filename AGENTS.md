@@ -13,11 +13,16 @@ src/
   lib.rs                - module wiring (api, config, engine, mcp, query, search)
   main.rs               - CLI entry point (search / serve / mcp / engines / config show)
                           + tracing setup (console, plus searxng-rs.log in debug builds)
+  cli.rs                - command and argument definitions
   config.rs             - TOML loading, Config, and public config types
   config/               - application, search, and engine config sections (ADR 0004)
-  query.rs              - RawTextQuery: parsing of !bang / :filter / <timeout> syntax
+  query.rs              - RawTextQuery, EngineRef, and explicit engine selection
+  query/parsers.rs      - parsing of !bang / :filter / <timeout> syntax
   engine/
-    mod.rs              - Engine trait, EngineError, EngineParams, EngineSpec, registry
+    mod.rs              - Engine trait and public re-exports
+    error.rs            - EngineError and HTTP status mapping
+    registry.rs         - EngineRegistry and shortcuts
+    types.rs            - engine parameters, specifications, and results
     http.rs             - shared reqwest::HttpClient (get / get_with / post / post_with),
                           browser headers, cookie jar
     xpath_engine.rs     - custom engines driven by XPath expressions
@@ -33,12 +38,16 @@ src/
     suspension.rs       - engine suspension after errors (port of SearXNG SuspendedStatus)
     cache.rs            - short-lived cache of engine results (ADR 0002)
     rate_limit.rs       - minimum interval between requests to one engine (ADR 0003)
-    models.rs           - SearchQuery / EngineRef types
+    models.rs           - SearchQuery
+    response.rs         - EngineOutcome and SearchResponse
     results.rs          - ResultContainer, SearchResult
   api/
     mod.rs              - axum JSON API server (/healthz, /search) - SearXNG-compatible
   mcp/
-    mod.rs              - Model Context Protocol server (stdio + Streamable HTTP)
+    mod.rs              - Model Context Protocol public entry points
+    args.rs             - tool argument schemas
+    server.rs           - SearchMcpServer and tool handlers
+    transport.rs        - stdio and Streamable HTTP
 tests/
   http_search.rs        - HTTP search against a local custom JSON engine
   mcp_stdio.rs          - stdio transport and search against a local custom JSON engine

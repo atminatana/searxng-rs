@@ -55,7 +55,11 @@ impl StdioServer {
             }
         });
 
-        Self { child, stdin, stdout_lines }
+        Self {
+            child,
+            stdin,
+            stdout_lines,
+        }
     }
 
     fn send(&mut self, message: &Value) {
@@ -110,7 +114,10 @@ fn stdio_stdout_carries_only_json_rpc() {
         }
     }));
     let init = server.receive_response(1);
-    assert!(init["result"]["serverInfo"].is_object(), "bad initialize: {init}");
+    assert!(
+        init["result"]["serverInfo"].is_object(),
+        "bad initialize: {init}"
+    );
 
     server.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
 
@@ -136,7 +143,10 @@ fn stdio_stdout_carries_only_json_rpc() {
         let log = std::fs::read_to_string(log_path).expect("debug build writes a log file");
         assert!(log.contains("mcp::search"));
     } else {
-        assert!(!log_path.exists(), "release build must not create a log file");
+        assert!(
+            !log_path.exists(),
+            "release build must not create a log file"
+        );
     }
 }
 
@@ -178,7 +188,10 @@ search_url = "{}"
         }
     }));
     let init = server.receive_response(1);
-    assert!(init["result"]["serverInfo"].is_object(), "bad initialize: {init}");
+    assert!(
+        init["result"]["serverInfo"].is_object(),
+        "bad initialize: {init}"
+    );
     server.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
 
     let engines = format!("fixture,blocked,{NONEXISTENT_ENGINE}");
@@ -190,17 +203,25 @@ search_url = "{}"
     }));
     let response = server.receive_response(2);
     let detailed: Value = serde_json::from_str(tool_text(&response)).expect("JSON search response");
-    let results = detailed["results"].as_array().expect("results array in diagnostic object");
+    let results = detailed["results"]
+        .as_array()
+        .expect("results array in diagnostic object");
     assert_eq!(results.len(), 1, "{response}");
     assert_eq!(results[0]["title"], "Fixture result");
     assert_eq!(results[0]["url"], "https://example.com/result");
-    assert_eq!(detailed["engine_errors"], json!([{"engine": "blocked", "reason": "Access denied"}]));
+    assert_eq!(
+        detailed["engine_errors"],
+        json!([{"engine": "blocked", "reason": "Access denied"}])
+    );
     assert_eq!(detailed["unknown_engines"], json!([NONEXISTENT_ENGINE]));
     assert!(detailed.get("redirect").is_none());
 
     for (id, arguments) in [
         (3, json!({"query": "rust", "engines": engines})),
-        (4, json!({"query": "rust", "engines": engines, "include_diagnostics": false})),
+        (
+            4,
+            json!({"query": "rust", "engines": engines, "include_diagnostics": false}),
+        ),
     ] {
         server.send(&json!({
             "jsonrpc": "2.0", "id": id, "method": "tools/call",
@@ -219,17 +240,24 @@ search_url = "{}"
     }));
     let response = server.receive_response(5);
     let empty: Value = serde_json::from_str(tool_text(&response)).expect("empty diagnostic object");
-    assert_eq!(empty, json!({"results": [], "engine_errors": [], "unknown_engines": [NONEXISTENT_ENGINE]}));
+    assert_eq!(
+        empty,
+        json!({"results": [], "engine_errors": [], "unknown_engines": [NONEXISTENT_ENGINE]})
+    );
 
     server.send(&json!({
         "jsonrpc": "2.0", "id": 6, "method": "tools/call",
         "params": {"name": "search", "arguments": {"query": "!!ddg rust", "include_diagnostics": true}}
     }));
     let response = server.receive_response(6);
-    let redirect: Value = serde_json::from_str(tool_text(&response)).expect("redirect diagnostic object");
-    assert_eq!(redirect, json!({
-        "results": [], "engine_errors": [], "unknown_engines": [], "redirect": "https://duckduckgo.com/?q=rust"
-    }));
+    let redirect: Value =
+        serde_json::from_str(tool_text(&response)).expect("redirect diagnostic object");
+    assert_eq!(
+        redirect,
+        json!({
+            "results": [], "engine_errors": [], "unknown_engines": [], "redirect": "https://duckduckgo.com/?q=rust"
+        })
+    );
 
     server.send(&json!({
         "jsonrpc": "2.0", "id": 7, "method": "tools/call",
@@ -238,7 +266,8 @@ search_url = "{}"
         }}
     }));
     let response = server.receive_response(7);
-    let lucky: Value = serde_json::from_str(tool_text(&response)).expect("first result diagnostic object");
+    let lucky: Value =
+        serde_json::from_str(tool_text(&response)).expect("first result diagnostic object");
     assert_eq!(lucky["redirect"], "https://example.com/result");
     assert_eq!(lucky["results"], detailed["results"]);
     assert_eq!(lucky["engine_errors"], detailed["engine_errors"]);
@@ -248,7 +277,10 @@ search_url = "{}"
         "jsonrpc": "2.0", "id": 8, "method": "tools/call",
         "params": {"name": "search", "arguments": {"query": "!! rust", "engines": engines}}
     }));
-    assert_eq!(tool_text(&server.receive_response(8)), "redirect: https://example.com/result");
+    assert_eq!(
+        tool_text(&server.receive_response(8)),
+        "redirect: https://example.com/result"
+    );
 
     server.send(&json!({
         "jsonrpc": "2.0", "id": 9, "method": "tools/call",

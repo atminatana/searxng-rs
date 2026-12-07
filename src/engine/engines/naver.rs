@@ -78,8 +78,7 @@ fn parse_results(body: &str, engine_name: &str) -> EngineResults {
     let doc = Html::parse_document(body);
 
     let item_sel = Selector::parse(r#"div[class*="fds-web-normal-doc-root"]"#).unwrap();
-    let title_sel =
-        Selector::parse(r#"span[class*="sds-comps-text-type-headline1"]"#).unwrap();
+    let title_sel = Selector::parse(r#"span[class*="sds-comps-text-type-headline1"]"#).unwrap();
     let content_sel = Selector::parse(r#"span[class*="sds-comps-text-type-body1"]"#).unwrap();
     let thumb_sel = Selector::parse(
         r#"div[class*="sds-comps-image"]:not([class*="sds-comps-image-circle"]) img[src]"#,
@@ -147,7 +146,10 @@ mod tests {
         assert_eq!(res.results.len(), 1);
         assert_eq!(res.results[0].url, "https://rust-lang.org");
         assert_eq!(res.results[0].title, "Rust Lang");
-        assert_eq!(res.results[0].thumbnail.as_deref(), Some("https://thumb.com/1.png"));
+        assert_eq!(
+            res.results[0].thumbnail.as_deref(),
+            Some("https://thumb.com/1.png")
+        );
     }
 
     #[test]

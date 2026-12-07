@@ -7,12 +7,17 @@
 ```
 src/
   lib.rs                — wiring модулей (api, config, engine, mcp, query, search)
-  main.rs               — CLI entry point (search / serve / mcp / engines / config) + init_tracing
+  main.rs               — запуск CLI, выполнение команд и init_tracing
+  cli.rs                — аргументы и описания команд CLI
   config.rs             — загрузка TOML, Config и публичные типы
   config/               — настройки приложения, поиска и движков по секциям
-  query.rs              — Парсинг !bang / :filter / <timeout>
+  query.rs              — RawTextQuery, EngineRef и выбор движков
+  query/parsers.rs       — Парсеры !bang / :filter / <timeout>
   engine/
-    mod.rs              — Engine trait, EngineError, registry
+    mod.rs              — Engine trait и публичные реэкспорты
+    error.rs            — EngineError и сопоставление HTTP-статусов
+    registry.rs         — EngineRegistry и сокращения движков
+    types.rs            — Параметры, спецификации и результаты движков
     http.rs             — общий reqwest::HttpClient
     xpath_engine.rs     — custom engines (XPath)
     json_engine.rs      — custom engines (JSON-path)
@@ -26,12 +31,16 @@ src/
     suspension.rs       — Приостановка движка после ошибок (порт SuspendedStatus из SearXNG)
     cache.rs            — Кэш результатов движков (ADR 0002)
     rate_limit.rs       — Минимальный интервал между запросами к движку (ADR 0003)
-    models.rs           — SearchQuery types
+    models.rs           — SearchQuery
+    response.rs         — EngineOutcome, SearchResponse
     results.rs          — ResultContainer, dedup, scoring
   api/
     mod.rs              — axum JSON API (/healthz, /search) + серверный логинг
   mcp/
-    mod.rs              — MCP server (stdio + Streamable HTTP) + серверный логинг
+    mod.rs              — Публичные точки входа MCP
+    args.rs             — Аргументы инструментов
+    server.rs           — SearchMcpServer и обработчики инструментов
+    transport.rs        — Запуск stdio и маршрутизация Streamable HTTP
 docs/
   server-logging.md     — Описание серверного логирования (tracing)
   adr/                  — Architecture Decision Records (индекс: adr/README.md)
@@ -72,7 +81,8 @@ python test_mcp_stdio.py --config searxng-rs.toml [--engines bing]   # mcp (stdi
 - 2026-10-07 из конфига убраны нерабочие из текущей сети: google, google_news, google_images (403), baidu, startpage (CAPTCHA), pypi (JS-challenge), brave, yahoo (тайм-ауты). Код движков сохранён — вернуть строкой в `[engines]`.
 - bing: локаль передаётся только как `setlang=<основной язык>`, без `mkt` и `cc` — отступление от SearXNG, см. [ADR 0001](docs/adr/0001-bing-locale-setlang-only.md).
 - Язык `all` (любой регистр, MCP `language`, API или `:all` в запросе) и пустой язык = язык не задан: `EngineParams::language()` возвращает `None`, `:all` вырезается из текста запроса.
-- MCP `engine_status`: описание больше не перечисляет все модули, а говорит, что список берётся из конфига и только эти имена допустимы в `search`. Вывод отсортирован по популярности сервиса (`ENGINES_BY_POPULARITY` в `src/mcp/mod.rs`, все 22 встроенных модуля); движки вне списка (custom) — в конце по алфавиту.
+- Внутренняя структура `engine`, `search`, `mcp`, `query` и CLI разнесена по ответственности; прежние публичные пути сохранены ([ADR 0011](docs/adr/0011-refactor-large-files.md)).
+- MCP `engine_status`: описание больше не перечисляет все модули, а говорит, что список берётся из конфига и только эти имена допустимы в `search`. Вывод отсортирован по популярности сервиса (`ENGINES_BY_POPULARITY` в `src/mcp/server.rs`, все 22 встроенных модуля); движки вне списка (custom) — в конце по алфавиту.
 - Сборка чистая, clippy чистая, 131 тест проходит (127 модульных и 4 интеграционных).
 - GitHub Actions запускает сборку, Clippy и тесты на Windows и Linux; сквозные тесты HTTP API и MCP stdio используют локальный JSON-движок ([ADR 0006](docs/adr/0006-cross-platform-offline-ci.md)).
 - Лимит `search.max_page` применяется в CLI, API и MCP до вызова движков ([ADR 0005](docs/adr/0005-search-page-limit.md)). Старые `allowed_formats` и `autocomplete` игнорируются.

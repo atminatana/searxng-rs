@@ -92,13 +92,19 @@ fn build_url(query: &str, pageno: u32) -> String {
 /// Port of the `request()` cookie block in `brave.py`.
 fn cookies_for(params: &EngineParams) -> Vec<(String, String)> {
     let ss = SAFESEARCH_COOKIE[(params.safesearch as usize).min(2)];
-    let country = params.language().map(country_code).unwrap_or("us".to_string());
+    let country = params
+        .language()
+        .map(country_code)
+        .unwrap_or("us".to_string());
     vec![
         ("safesearch".to_string(), ss.to_string()),
         ("useLocation".to_string(), "0".to_string()),
         ("summarizer".to_string(), "0".to_string()),
         ("country".to_string(), country),
-        ("ui_lang".to_string(), ui_lang(params.language()).to_string()),
+        (
+            "ui_lang".to_string(),
+            ui_lang(params.language()).to_string(),
+        ),
     ]
 }
 
@@ -263,8 +269,18 @@ fn normalize_date(s: &str) -> Option<String> {
         let day: u32 = c[2].parse().unwrap_or(1);
         let year: u32 = c[3].parse().unwrap_or(0);
         let month = match c[1].to_ascii_lowercase().as_str() {
-            "jan" => 1, "feb" => 2, "mar" => 3, "apr" => 4, "may" => 5, "jun" => 6,
-            "jul" => 7, "aug" => 8, "sep" => 9, "oct" => 10, "nov" => 11, "dec" => 12,
+            "jan" => 1,
+            "feb" => 2,
+            "mar" => 3,
+            "apr" => 4,
+            "may" => 5,
+            "jun" => 6,
+            "jul" => 7,
+            "aug" => 8,
+            "sep" => 9,
+            "oct" => 10,
+            "nov" => 11,
+            "dec" => 12,
             _ => 1,
         };
         return Some(format!("{year:04}-{month:02}-{day:02}"));
@@ -348,7 +364,10 @@ mod tests {
         assert_eq!(res.results[0].title, "Rust Lang");
         assert_eq!(res.results[0].content, "A systems language");
         assert_eq!(res.results[0].published_date.as_deref(), Some("2024-03-03"));
-        assert_eq!(res.results[0].thumbnail.as_deref(), Some("https://thumbs.brave.com/x"));
+        assert_eq!(
+            res.results[0].thumbnail.as_deref(),
+            Some("https://thumbs.brave.com/x")
+        );
         assert_eq!(res.suggestions, vec!["rust webassembly"]);
     }
 

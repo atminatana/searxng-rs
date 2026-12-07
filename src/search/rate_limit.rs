@@ -34,7 +34,12 @@ impl RateLimiter {
     /// Reserve the next request slot of `engine` and return how long the
     /// caller has to wait before sending. When the wait would exceed
     /// `max_wait`, nothing is reserved and `Err(RateLimited)` is returned.
-    pub fn reserve(&self, engine: &str, now: Instant, max_wait: Duration) -> Result<Duration, RateLimited> {
+    pub fn reserve(
+        &self,
+        engine: &str,
+        now: Instant,
+        max_wait: Duration,
+    ) -> Result<Duration, RateLimited> {
         if !self.is_enabled() {
             return Ok(Duration::ZERO);
         }
@@ -64,7 +69,11 @@ mod tests {
         assert_eq!(limiter.reserve("bing", now, TIMEOUT), Ok(Duration::ZERO));
         assert_eq!(limiter.reserve("bing", now, TIMEOUT), Ok(SECOND));
         assert_eq!(limiter.reserve("bing", now, TIMEOUT), Ok(2 * SECOND));
-        assert_eq!(limiter.reserve("bing", now + 3 * SECOND, TIMEOUT), Ok(Duration::ZERO), "slots are not banked");
+        assert_eq!(
+            limiter.reserve("bing", now + 3 * SECOND, TIMEOUT),
+            Ok(Duration::ZERO),
+            "slots are not banked"
+        );
     }
 
     #[test]
@@ -73,7 +82,10 @@ mod tests {
         let limiter = RateLimiter::new(SECOND);
 
         assert_eq!(limiter.reserve("bing", now, TIMEOUT), Ok(Duration::ZERO));
-        assert_eq!(limiter.reserve("duckduckgo", now, TIMEOUT), Ok(Duration::ZERO));
+        assert_eq!(
+            limiter.reserve("duckduckgo", now, TIMEOUT),
+            Ok(Duration::ZERO)
+        );
     }
 
     #[test]
@@ -82,8 +94,15 @@ mod tests {
         let limiter = RateLimiter::new(2 * SECOND);
 
         assert_eq!(limiter.reserve("bing", now, TIMEOUT), Ok(Duration::ZERO));
-        assert_eq!(limiter.reserve("bing", now, SECOND), Err(RateLimited { wait: 2 * SECOND }));
-        assert_eq!(limiter.reserve("bing", now, TIMEOUT), Ok(2 * SECOND), "refused call did not take a slot");
+        assert_eq!(
+            limiter.reserve("bing", now, SECOND),
+            Err(RateLimited { wait: 2 * SECOND })
+        );
+        assert_eq!(
+            limiter.reserve("bing", now, TIMEOUT),
+            Ok(2 * SECOND),
+            "refused call did not take a slot"
+        );
     }
 
     #[test]
@@ -92,7 +111,10 @@ mod tests {
         let limiter = RateLimiter::new(Duration::ZERO);
         assert!(!limiter.is_enabled());
         for _ in 0..3 {
-            assert_eq!(limiter.reserve("bing", now, Duration::ZERO), Ok(Duration::ZERO));
+            assert_eq!(
+                limiter.reserve("bing", now, Duration::ZERO),
+                Ok(Duration::ZERO)
+            );
         }
     }
 }

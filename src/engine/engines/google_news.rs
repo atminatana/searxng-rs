@@ -49,7 +49,16 @@ impl Engine for GoogleNewsEngine {
         let start = (params.pageno.saturating_sub(1)) * 10;
         let mut args: Vec<(String, String)> = vec![
             ("q".into(), params.query.clone()),
-            ("hl".into(), params.language().unwrap_or("en").split('-').next().unwrap_or("en").to_string()),
+            (
+                "hl".into(),
+                params
+                    .language()
+                    .unwrap_or("en")
+                    .split('-')
+                    .next()
+                    .unwrap_or("en")
+                    .to_string(),
+            ),
             ("tbm".into(), "nws".into()),
             ("ie".into(), "utf8".into()),
             ("oe".into(), "utf8".into()),
@@ -120,7 +129,9 @@ fn parse_results(body: &str, engine_name: &str) -> EngineResults {
     let mut seen = std::collections::HashSet::new();
 
     for link in doc.select(&link_sel) {
-        let Some(raw_url) = attr(&link, "href") else { continue };
+        let Some(raw_url) = attr(&link, "href") else {
+            continue;
+        };
         let url = unwrap_google_url(&raw_url);
         if seen.contains(&url) || url.contains("google.com/search") {
             continue;
@@ -159,7 +170,9 @@ fn parse_results(body: &str, engine_name: &str) -> EngineResults {
 
 fn span_text(el: &scraper::ElementRef, class: &str) -> Option<String> {
     let sel = Selector::parse(&format!(r#"span[class*="{class}"]"#)).unwrap();
-    el.select(&sel).next().map(|e| text_of(&e).trim().to_string())
+    el.select(&sel)
+        .next()
+        .map(|e| text_of(&e).trim().to_string())
 }
 
 #[cfg(test)]
@@ -191,6 +204,9 @@ mod tests {
         assert_eq!(res.results[0].url, "https://news.com/s");
         assert_eq!(res.results[0].title, "Big Rust story");
         assert!(res.results[0].content.contains("Rust Weekly"));
-        assert_eq!(res.results[0].thumbnail.as_deref(), Some("https://encrypted-tbn0.gstatic.com/thumb"));
+        assert_eq!(
+            res.results[0].thumbnail.as_deref(),
+            Some("https://encrypted-tbn0.gstatic.com/thumb")
+        );
     }
 }

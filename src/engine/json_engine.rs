@@ -80,13 +80,22 @@ impl JsonEngine {
                 ..Default::default()
             };
             if let Some(p) = &self.custom.url_query {
-                result.url = get_path(item, p).and_then(Value::as_str).unwrap_or("").to_string();
+                result.url = get_path(item, p)
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
             }
             if let Some(p) = &self.custom.title_query {
-                result.title = get_path(item, p).and_then(Value::as_str).unwrap_or("").to_string();
+                result.title = get_path(item, p)
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
             }
             if let Some(p) = &self.custom.content_query {
-                result.content = get_path(item, p).and_then(Value::as_str).unwrap_or("").to_string();
+                result.content = get_path(item, p)
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
             }
             if result.url.is_empty() && result.title.is_empty() {
                 continue;
@@ -124,7 +133,11 @@ fn get_path<'a>(root: &'a Value, path: &str) -> Option<&'a Value> {
 }
 
 fn build_url(template: &str, query: &str, pageno: u32) -> String {
-    let mut url = template.replace("{query}", &percent_encoding::utf8_percent_encode(query, percent_encoding::NON_ALPHANUMERIC).to_string());
+    let mut url = template.replace(
+        "{query}",
+        &percent_encoding::utf8_percent_encode(query, percent_encoding::NON_ALPHANUMERIC)
+            .to_string(),
+    );
     url = url.replace("{pageno}", &pageno.to_string());
     url
 }

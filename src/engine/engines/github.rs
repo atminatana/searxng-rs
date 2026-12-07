@@ -74,7 +74,11 @@ fn urlencode(s: &str) -> String {
 
 fn parse_results(json: &Value, engine_name: &str) -> EngineResults {
     let mut out = EngineResults::default();
-    let items = json.get("items").and_then(|i| i.as_array()).cloned().unwrap_or_default();
+    let items = json
+        .get("items")
+        .and_then(|i| i.as_array())
+        .cloned()
+        .unwrap_or_default();
 
     for item in items {
         let Some(full_name) = item.get("full_name").and_then(|v| v.as_str()) else {
@@ -101,7 +105,11 @@ fn parse_results(json: &Value, engine_name: &str) -> EngineResults {
             .map(|s| s.to_string());
 
         out.add(SearchResult {
-            url: item.get("html_url").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            url: item
+                .get("html_url")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
             title: full_name.to_string(),
             content: content_parts.join(" / "),
             engine: engine_name.to_string(),
@@ -136,7 +144,10 @@ mod tests {
         assert_eq!(res.results.len(), 1);
         assert_eq!(res.results[0].title, "rust-lang/rust");
         assert!(res.results[0].content.contains("Rust"));
-        assert_eq!(res.results[0].published_date.as_deref(), Some("2024-01-01T00:00:00Z"));
+        assert_eq!(
+            res.results[0].published_date.as_deref(),
+            Some("2024-01-01T00:00:00Z")
+        );
     }
 
     #[test]

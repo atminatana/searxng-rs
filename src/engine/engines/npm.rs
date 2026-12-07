@@ -46,7 +46,10 @@ impl Engine for NpmEngine {
         client: &HttpClient,
     ) -> Result<EngineResults, EngineError> {
         let from = (params.pageno.saturating_sub(1)) * PAGE_SIZE;
-        let qs = format!("from={from}&q={}&size={PAGE_SIZE}", urlencode(&params.query));
+        let qs = format!(
+            "from={from}&q={}&size={PAGE_SIZE}",
+            urlencode(&params.query)
+        );
         let url = format!("{SEARCH_API}{qs}");
 
         let resp = client
@@ -76,7 +79,11 @@ fn urlencode(s: &str) -> String {
 
 fn parse_results(json: &Value, engine_name: &str) -> EngineResults {
     let mut out = EngineResults::default();
-    let entries = json.get("results").and_then(|r| r.as_array()).cloned().unwrap_or_default();
+    let entries = json
+        .get("results")
+        .and_then(|r| r.as_array())
+        .cloned()
+        .unwrap_or_default();
 
     for entry in entries {
         let Some(package) = entry.get("package") else {
@@ -94,9 +101,16 @@ fn parse_results(json: &Value, engine_name: &str) -> EngineResults {
                 .unwrap_or("")
                 .to_string(),
             title: name.to_string(),
-            content: package.get("description").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            content: package
+                .get("description")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
             engine: engine_name.to_string(),
-            published_date: package.get("date").and_then(|v| v.as_str()).map(|s| s.to_string()),
+            published_date: package
+                .get("date")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
             ..Default::default()
         });
     }

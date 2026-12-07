@@ -13,10 +13,14 @@ pub struct LoopbackServer {
 
 impl LoopbackServer {
     pub async fn start(router: Router) -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind loopback");
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback");
         let address = listener.local_addr().expect("read loopback address");
         let task = tokio::spawn(async move {
-            axum::serve(listener, router).await.expect("serve loopback router");
+            axum::serve(listener, router)
+                .await
+                .expect("serve loopback router");
         });
         Self { address, task }
     }
@@ -33,24 +37,28 @@ impl Drop for LoopbackServer {
 }
 
 pub async fn start_json_fixture(work_dir: &Path) -> (LoopbackServer, PathBuf) {
-    let router = Router::new().route(
-        "/search",
-        get(|Query(params): Query<HashMap<String, String>>| async move {
-            if params.get("q").map(String::as_str) != Some("rust") {
-                return (StatusCode::BAD_REQUEST, Json(json!({"error": "expected q=rust"})));
-            }
-            (
-                StatusCode::OK,
-                Json(json!({
-                    "items": [{
-                        "title": "Fixture result",
-                        "url": "https://example.com/result"
-                    }]
-                })),
-            )
-        }),
-    )
-    .route("/blocked", get(|| async { StatusCode::FORBIDDEN }));
+    let router = Router::new()
+        .route(
+            "/search",
+            get(|Query(params): Query<HashMap<String, String>>| async move {
+                if params.get("q").map(String::as_str) != Some("rust") {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(json!({"error": "expected q=rust"})),
+                    );
+                }
+                (
+                    StatusCode::OK,
+                    Json(json!({
+                        "items": [{
+                            "title": "Fixture result",
+                            "url": "https://example.com/result"
+                        }]
+                    })),
+                )
+            }),
+        )
+        .route("/blocked", get(|| async { StatusCode::FORBIDDEN }));
     let server = LoopbackServer::start(router).await;
     let config_path = work_dir.join("searxng-rs.toml");
     std::fs::write(

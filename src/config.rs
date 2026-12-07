@@ -8,7 +8,7 @@ mod application;
 mod engines;
 mod search;
 
-pub use application::{DEFAULT_USER_AGENT, General, Mcp, Outgoing, Server};
+pub use application::{General, Mcp, Outgoing, Server, DEFAULT_USER_AGENT};
 pub use engines::{CustomEngine, CustomEngineKind, EngineConfig, EngineTuning};
 pub use search::{Search, SuspendedTimes};
 
@@ -32,7 +32,8 @@ impl Config {
             Some(p) => {
                 let raw = std::fs::read_to_string(p)
                     .with_context(|| format!("failed to read config file {}", p.display()))?;
-                toml::from_str(&raw).with_context(|| format!("failed to parse config {}", p.display()))?
+                toml::from_str(&raw)
+                    .with_context(|| format!("failed to parse config {}", p.display()))?
             }
             None => Config::default(),
         };
@@ -41,7 +42,10 @@ impl Config {
     }
 
     pub fn validate(&mut self) -> Result<()> {
-        anyhow::ensure!(self.search.max_page > 0, "search.max_page must be at least 1");
+        anyhow::ensure!(
+            self.search.max_page > 0,
+            "search.max_page must be at least 1"
+        );
         Duration::try_from_secs_f32(self.search.default_timeout)
             .context("invalid search.default_timeout")?;
         self.engines.validate()?;
@@ -131,12 +135,21 @@ results_query = "items"
 "#
             );
             let config: Config = toml::from_str(&raw).unwrap();
-            assert!(matches!(config.engines.custom[0].kind, CustomEngineKind::Json));
-            assert_eq!(config.engines.custom[0].results_query.as_deref(), Some("items"));
+            assert!(matches!(
+                config.engines.custom[0].kind,
+                CustomEngineKind::Json
+            ));
+            assert_eq!(
+                config.engines.custom[0].results_query.as_deref(),
+                Some("items")
+            );
 
             let effective = toml::to_string(&config).unwrap();
             let reloaded: Config = toml::from_str(&effective).unwrap();
-            assert!(matches!(reloaded.engines.custom[0].kind, CustomEngineKind::Json));
+            assert!(matches!(
+                reloaded.engines.custom[0].kind,
+                CustomEngineKind::Json
+            ));
         }
     }
 
@@ -145,15 +158,22 @@ results_query = "items"
         for value in ["inf", "nan", "-1.0", "1e30"] {
             let raw = format!("[search]\ndefault_timeout = {value}");
             let mut config: Config = toml::from_str(&raw).unwrap();
-            let error = config.validate().expect_err("invalid base timeout was accepted");
-            assert!(error.to_string().contains("search.default_timeout"), "{error}");
+            let error = config
+                .validate()
+                .expect_err("invalid base timeout was accepted");
+            assert!(
+                error.to_string().contains("search.default_timeout"),
+                "{error}"
+            );
         }
     }
 
     #[test]
     fn rejects_zero_max_page() {
         let mut config: Config = toml::from_str("[search]\nmax_page = 0").unwrap();
-        let error = config.validate().expect_err("invalid page limit was accepted");
+        let error = config
+            .validate()
+            .expect_err("invalid page limit was accepted");
         assert_eq!(error.to_string(), "search.max_page must be at least 1");
     }
 

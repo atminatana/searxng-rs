@@ -6,7 +6,9 @@ use std::time::Instant;
 
 use anyhow::Result;
 use reqwest::cookie::{CookieStore, Jar};
-use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, ACCEPT_LANGUAGE, CONTENT_TYPE, COOKIE, USER_AGENT};
+use reqwest::header::{
+    HeaderMap, HeaderValue, ACCEPT, ACCEPT_LANGUAGE, CONTENT_TYPE, COOKIE, USER_AGENT,
+};
 
 use crate::config::{Config, Outgoing};
 
@@ -79,15 +81,25 @@ impl HttpClient {
     /// engine's explicit cookies overriding same-named ones. `None` when
     /// there is nothing to send.
     fn cookie_header(&self, url: &str, explicit: &[(String, String)]) -> Option<String> {
-        let stored = url::Url::parse(url).ok().and_then(|parsed| self.jar.cookies(&parsed));
-        let stored = stored.as_ref().and_then(|value| value.to_str().ok()).unwrap_or("");
+        let stored = url::Url::parse(url)
+            .ok()
+            .and_then(|parsed| self.jar.cookies(&parsed));
+        let stored = stored
+            .as_ref()
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("");
         let merged = merge_cookies(stored, explicit);
         (!merged.is_empty()).then_some(merged)
     }
 
     /// Get with a browser-ish header set.
-    pub async fn get(&self, url: &str, lang: Option<&str>) -> Result<reqwest::Response, reqwest::Error> {
-        self.get_with_headers(url, lang, default_headers(lang)).await
+    pub async fn get(
+        &self,
+        url: &str,
+        lang: Option<&str>,
+    ) -> Result<reqwest::Response, reqwest::Error> {
+        self.get_with_headers(url, lang, default_headers(lang))
+            .await
     }
 
     /// Override the default User-Agent for this request only.
@@ -113,8 +125,12 @@ impl HttpClient {
         let result = self.client.get(url).headers(headers).send().await;
         let elapsed = start.elapsed();
         match &result {
-            Ok(resp) => tracing::trace!(target: "searxng_rs::http", method = "GET", url, lang = ?lang, status = resp.status().as_u16(), final_url = %resp.url(), content_length = ?resp.content_length(), content_type = ?resp.headers().get(CONTENT_TYPE).and_then(|h| h.to_str().ok()), elapsed = ?elapsed, "response"),
-            Err(err) => tracing::trace!(target: "searxng_rs::http", method = "GET", url, lang = ?lang, error = %err, elapsed = ?elapsed, "response error"),
+            Ok(resp) => {
+                tracing::trace!(target: "searxng_rs::http", method = "GET", url, lang = ?lang, status = resp.status().as_u16(), final_url = %resp.url(), content_length = ?resp.content_length(), content_type = ?resp.headers().get(CONTENT_TYPE).and_then(|h| h.to_str().ok()), elapsed = ?elapsed, "response")
+            }
+            Err(err) => {
+                tracing::trace!(target: "searxng_rs::http", method = "GET", url, lang = ?lang, error = %err, elapsed = ?elapsed, "response error")
+            }
         }
         result
     }
@@ -136,8 +152,12 @@ impl HttpClient {
         let result = self.client.get(url).headers(headers).send().await;
         let elapsed = start.elapsed();
         match &result {
-            Ok(resp) => tracing::trace!(target: "searxng_rs::http", method = "GET", url, lang = ?lang, status = resp.status().as_u16(), final_url = %resp.url(), content_length = ?resp.content_length(), content_type = ?resp.headers().get(CONTENT_TYPE).and_then(|h| h.to_str().ok()), elapsed = ?elapsed, "response"),
-            Err(err) => tracing::trace!(target: "searxng_rs::http", method = "GET", url, lang = ?lang, error = %err, elapsed = ?elapsed, "response error"),
+            Ok(resp) => {
+                tracing::trace!(target: "searxng_rs::http", method = "GET", url, lang = ?lang, status = resp.status().as_u16(), final_url = %resp.url(), content_length = ?resp.content_length(), content_type = ?resp.headers().get(CONTENT_TYPE).and_then(|h| h.to_str().ok()), elapsed = ?elapsed, "response")
+            }
+            Err(err) => {
+                tracing::trace!(target: "searxng_rs::http", method = "GET", url, lang = ?lang, error = %err, elapsed = ?elapsed, "response error")
+            }
         }
         result
     }
@@ -150,11 +170,21 @@ impl HttpClient {
     ) -> Result<reqwest::Response, reqwest::Error> {
         tracing::trace!(target: "searxng_rs::http", method = "POST", url, lang = ?lang, form = ?form, "request");
         let start = Instant::now();
-        let result = self.client.post(url).headers(default_headers(lang)).form(form).send().await;
+        let result = self
+            .client
+            .post(url)
+            .headers(default_headers(lang))
+            .form(form)
+            .send()
+            .await;
         let elapsed = start.elapsed();
         match &result {
-            Ok(resp) => tracing::trace!(target: "searxng_rs::http", method = "POST", url, lang = ?lang, status = resp.status().as_u16(), final_url = %resp.url(), content_length = ?resp.content_length(), content_type = ?resp.headers().get(CONTENT_TYPE).and_then(|h| h.to_str().ok()), elapsed = ?elapsed, "response"),
-            Err(err) => tracing::trace!(target: "searxng_rs::http", method = "POST", url, lang = ?lang, error = %err, elapsed = ?elapsed, "response error"),
+            Ok(resp) => {
+                tracing::trace!(target: "searxng_rs::http", method = "POST", url, lang = ?lang, status = resp.status().as_u16(), final_url = %resp.url(), content_length = ?resp.content_length(), content_type = ?resp.headers().get(CONTENT_TYPE).and_then(|h| h.to_str().ok()), elapsed = ?elapsed, "response")
+            }
+            Err(err) => {
+                tracing::trace!(target: "searxng_rs::http", method = "POST", url, lang = ?lang, error = %err, elapsed = ?elapsed, "response error")
+            }
         }
         result
     }
@@ -173,13 +203,24 @@ impl HttpClient {
         if let Some(cookie) = self.cookie_header(url, cookies) {
             headers.insert(COOKIE, cookie.parse().unwrap());
         }
-        let form_refs: Vec<(&str, &str)> = form.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        let form_refs: Vec<(&str, &str)> =
+            form.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         let start = Instant::now();
-        let result = self.client.post(url).headers(headers).form(&form_refs).send().await;
+        let result = self
+            .client
+            .post(url)
+            .headers(headers)
+            .form(&form_refs)
+            .send()
+            .await;
         let elapsed = start.elapsed();
         match &result {
-            Ok(resp) => tracing::trace!(target: "searxng_rs::http", method = "POST", url, lang = ?lang, status = resp.status().as_u16(), final_url = %resp.url(), content_length = ?resp.content_length(), content_type = ?resp.headers().get(CONTENT_TYPE).and_then(|h| h.to_str().ok()), elapsed = ?elapsed, "response"),
-            Err(err) => tracing::trace!(target: "searxng_rs::http", method = "POST", url, lang = ?lang, error = %err, elapsed = ?elapsed, "response error"),
+            Ok(resp) => {
+                tracing::trace!(target: "searxng_rs::http", method = "POST", url, lang = ?lang, status = resp.status().as_u16(), final_url = %resp.url(), content_length = ?resp.content_length(), content_type = ?resp.headers().get(CONTENT_TYPE).and_then(|h| h.to_str().ok()), elapsed = ?elapsed, "response")
+            }
+            Err(err) => {
+                tracing::trace!(target: "searxng_rs::http", method = "POST", url, lang = ?lang, error = %err, elapsed = ?elapsed, "response error")
+            }
         }
         result
     }
@@ -196,7 +237,10 @@ pub fn merge_cookies(stored: &str, explicit: &[(String, String)]) -> String {
         })
         .collect();
     for (name, value) in explicit {
-        match pairs.iter_mut().find(|(stored_name, _)| stored_name == name) {
+        match pairs
+            .iter_mut()
+            .find(|(stored_name, _)| stored_name == name)
+        {
             Some(pair) => pair.1 = value.clone(),
             None => pairs.push((name.clone(), value.clone())),
         }
@@ -222,8 +266,16 @@ const NAVIGATION_HEADERS: [(&str, &str); 5] = [
 /// similar to what SearXNG sets per request.
 pub fn default_headers(lang: Option<&str>) -> HeaderMap {
     let mut headers = HeaderMap::new();
-    headers.insert(ACCEPT_LANGUAGE, lang.unwrap_or("en-US,en;q=0.9").parse().unwrap());
-    headers.insert(ACCEPT, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8".parse().unwrap());
+    headers.insert(
+        ACCEPT_LANGUAGE,
+        lang.unwrap_or("en-US,en;q=0.9").parse().unwrap(),
+    );
+    headers.insert(
+        ACCEPT,
+        "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+            .parse()
+            .unwrap(),
+    );
     for (name, value) in NAVIGATION_HEADERS {
         headers.insert(name, value.parse().unwrap());
     }
@@ -252,7 +304,9 @@ mod tests {
     /// Minimal loopback HTTP/1.1 server: every response sets a cookie and
     /// echoes the request headers in its body (one `name: value` per line).
     async fn spawn_echo_server() -> SocketAddr {
-        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind loopback");
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback");
         let addr = listener.local_addr().expect("local addr");
         tokio::spawn(async move {
             loop {
@@ -272,8 +326,11 @@ mod tests {
                         }
                     }
                     let request = String::from_utf8_lossy(&raw);
-                    let header_lines: Vec<&str> =
-                        request.lines().skip(1).take_while(|l| !l.is_empty()).collect();
+                    let header_lines: Vec<&str> = request
+                        .lines()
+                        .skip(1)
+                        .take_while(|l| !l.is_empty())
+                        .collect();
                     let body = header_lines.join("\n");
                     let response = format!(
                         "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nSet-Cookie: consent=yes; Path=/\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
@@ -300,8 +357,14 @@ mod tests {
 
     #[test]
     fn explicit_cookies_override_stored_ones_by_name() {
-        let explicit = [("yp".to_string(), "2".to_string()), ("new".to_string(), "x".to_string())];
-        assert_eq!(merge_cookies("consent=yes; yp=1", &explicit), "consent=yes; yp=2; new=x");
+        let explicit = [
+            ("yp".to_string(), "2".to_string()),
+            ("new".to_string(), "x".to_string()),
+        ];
+        assert_eq!(
+            merge_cookies("consent=yes; yp=1", &explicit),
+            "consent=yes; yp=2; new=x"
+        );
         assert_eq!(merge_cookies("", &explicit), "yp=2; new=x");
         assert_eq!(merge_cookies("consent=yes", &[]), "consent=yes");
         assert_eq!(merge_cookies("", &[]), "");
@@ -314,14 +377,24 @@ mod tests {
 
         let echoed = body_of(client.get(&format!("http://{addr}/"), Some("de")).await).await;
 
-        assert_eq!(header_value(&echoed, "user-agent"), Some(crate::config::DEFAULT_USER_AGENT));
+        assert_eq!(
+            header_value(&echoed, "user-agent"),
+            Some(crate::config::DEFAULT_USER_AGENT)
+        );
         assert_eq!(header_value(&echoed, "accept-language"), Some("de"));
-        assert_eq!(header_value(&echoed, "upgrade-insecure-requests"), Some("1"));
+        assert_eq!(
+            header_value(&echoed, "upgrade-insecure-requests"),
+            Some("1")
+        );
         assert_eq!(header_value(&echoed, "sec-fetch-dest"), Some("document"));
         assert_eq!(header_value(&echoed, "sec-fetch-mode"), Some("navigate"));
         assert_eq!(header_value(&echoed, "sec-fetch-site"), Some("none"));
         assert_eq!(header_value(&echoed, "sec-fetch-user"), Some("?1"));
-        assert_eq!(header_value(&echoed, "cookie"), None, "first request carries no cookie");
+        assert_eq!(
+            header_value(&echoed, "cookie"),
+            None,
+            "first request carries no cookie"
+        );
     }
 
     #[tokio::test]
@@ -348,6 +421,9 @@ mod tests {
 
         let cookie = header_value(&echoed, "cookie").unwrap_or_default();
         assert!(cookie.contains("yp=1"), "explicit cookie missing: {cookie}");
-        assert!(cookie.contains("consent=yes"), "jar cookie missing: {cookie}");
+        assert!(
+            cookie.contains("consent=yes"),
+            "jar cookie missing: {cookie}"
+        );
     }
 }

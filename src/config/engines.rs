@@ -27,7 +27,10 @@ impl EngineConfig {
         // Ensure custom engine names are unique and don't collide with named ones.
         for custom in &self.custom {
             if self.named.contains_key(&custom.name) {
-                anyhow::bail!("custom engine '{}' conflicts with a named engine", custom.name);
+                anyhow::bail!(
+                    "custom engine '{}' conflicts with a named engine",
+                    custom.name
+                );
             }
             if custom.name.is_empty() {
                 anyhow::bail!("custom engine name must not be empty");
@@ -43,7 +46,12 @@ impl EngineConfig {
             .filter(|(_, t)| t.enabled)
             .map(|(k, _)| k.as_str())
             .collect();
-        names.extend(self.custom.iter().filter(|c| c.enabled).map(|c| c.name.as_str()));
+        names.extend(
+            self.custom
+                .iter()
+                .filter(|c| c.enabled)
+                .map(|c| c.name.as_str()),
+        );
         names
     }
 

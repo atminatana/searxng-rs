@@ -117,8 +117,12 @@ fn parse_results(body: &str, engine_name: &str) -> EngineResults {
     let thumb_sel = Selector::parse(r#"a[class="imagelink"] img"#).unwrap();
 
     for item in doc.select(&newsitem_sel) {
-        let Some(title_link) = item.select(&title_sel).next() else { continue };
-        let Some(url) = attr(&title_link, "href") else { continue };
+        let Some(title_link) = item.select(&title_sel).next() else {
+            continue;
+        };
+        let Some(url) = attr(&title_link, "href") else {
+            continue;
+        };
         let title = text_of(&title_link);
         if title.trim().is_empty() {
             continue;
@@ -138,7 +142,11 @@ fn parse_results(body: &str, engine_name: &str) -> EngineResults {
                 .unwrap_or_default(),
         )
         .chain(std::iter::once(
-            title_link.value().attr("data-author").map(|s| s.to_string()).unwrap_or_default(),
+            title_link
+                .value()
+                .attr("data-author")
+                .map(|s| s.to_string())
+                .unwrap_or_default(),
         ))
         .filter(|s| !s.trim().is_empty())
         .collect();
@@ -199,7 +207,10 @@ mod tests {
         assert!(res.results[0].content.contains("A great article"));
         assert!(res.results[0].content.contains("Rust Weekly"));
         assert!(res.results[0].content.contains("Reuters"));
-        assert_eq!(res.results[0].thumbnail.as_deref(), Some("https://www.bing.com/th?id=abc"));
+        assert_eq!(
+            res.results[0].thumbnail.as_deref(),
+            Some("https://www.bing.com/th?id=abc")
+        );
     }
 
     #[test]

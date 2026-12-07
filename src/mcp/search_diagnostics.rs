@@ -43,7 +43,10 @@ pub(super) fn detailed_response(
 }
 
 /// The legacy message keeps errors visible when none of the engines returns a result.
-pub(super) fn describe_empty_search(unknown_engines: &[String], outcomes: &[EngineOutcome]) -> String {
+pub(super) fn describe_empty_search(
+    unknown_engines: &[String],
+    outcomes: &[EngineOutcome],
+) -> String {
     let mut engine_errors: Vec<String> = engine_diagnostics(outcomes)
         .map(|error| format!("{}: {}", error.engine, error.reason))
         .collect();

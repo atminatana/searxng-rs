@@ -50,10 +50,8 @@ impl Engine for DuckDuckGoEngine {
             return Ok(EngineResults::default());
         }
 
-        let mut form: Vec<(&str, String)> = vec![
-            ("q", quote_ddg_bangs(&params.query)),
-            ("b", String::new()),
-        ];
+        let mut form: Vec<(&str, String)> =
+            vec![("q", quote_ddg_bangs(&params.query)), ("b", String::new())];
         // kl: region (default: all regions)
         let kl = params
             .language()
@@ -89,7 +87,9 @@ impl Engine for DuckDuckGoEngine {
 
 /// Quote DDG `!bang` directives so DDG doesn't redirect on them.
 fn quote_ddg_bangs(query: &str) -> String {
-    let known: [&str; 10] = ["g", "ddg", "bing", "yt", "wt", "gh", "so", "npm", "crates", "rstdocs"];
+    let known: [&str; 10] = [
+        "g", "ddg", "bing", "yt", "wt", "gh", "so", "npm", "crates", "rstdocs",
+    ];
     query
         .split_whitespace()
         .map(|tok| {
@@ -128,7 +128,11 @@ fn parse_results(body: &str, engine_name: &str) -> Result<EngineResults, EngineE
     let doc = Html::parse_document(body);
 
     // DDG CAPTCHA dialog.
-    if doc.select(&Selector::parse("form#challenge-form").unwrap()).next().is_some() {
+    if doc
+        .select(&Selector::parse("form#challenge-form").unwrap())
+        .next()
+        .is_some()
+    {
         return Err(EngineError::Captcha);
     }
 
@@ -209,6 +213,9 @@ mod tests {
     #[test]
     fn detects_captcha() {
         let html = "<html><body><form id=\"challenge-form\"></form></body></html>";
-        assert!(matches!(parse_results(html, "ddg"), Err(EngineError::Captcha)));
+        assert!(matches!(
+            parse_results(html, "ddg"),
+            Err(EngineError::Captcha)
+        ));
     }
 }

@@ -5,6 +5,10 @@
 
 use serde::Serialize;
 
+mod parsers;
+
+pub use parsers::{is_valid_language_code, EXTERNAL_BANGS, KNOWN_LANGUAGE_CODES};
+
 /// Reference to an engine, optionally restricted to a category.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct EngineRef {
@@ -29,262 +33,6 @@ pub fn select_engine_refs(requested: Option<&str>, bang_refs: Vec<EngineRef>) ->
         return bang_refs;
     }
     requested_refs
-}
-
-/// A known language code the user can force with `:lang`. Simplified subset of
-/// SearXNG's `sxng_locales` plus a generic ISO-639-1 acceptance fallback.
-pub const KNOWN_LANGUAGE_CODES: &[&str] = &[
-    "auto",
-    "en",
-    "en-US",
-    "en-GB",
-    "en-CA",
-    "en-AU",
-    "zh",
-    "zh-CN",
-    "zh-TW",
-    "zh-Hans",
-    "zh-Hant",
-    "ho",
-    "es",
-    "es-ES",
-    "es-MX",
-    "es-AR",
-    "fr",
-    "fr-FR",
-    "fr-CA",
-    "fr-BE",
-    "de",
-    "de-DE",
-    "de-AT",
-    "de-CH",
-    "it",
-    "it-IT",
-    "pt",
-    "pt-BR",
-    "pt-PT",
-    "ru",
-    "ru-RU",
-    "ja",
-    "ja-JP",
-    "ko",
-    "ko-KR",
-    "nl",
-    "nl-NL",
-    "pl",
-    "sv",
-    "sv-SE",
-    "no",
-    "da",
-    "fi",
-    "cs",
-    "hu",
-    "ro",
-    "uk",
-    "tr",
-    "ar",
-    "he",
-    "hi",
-    "id",
-    "ms",
-    "vi",
-    "th",
-    "el",
-    "bg",
-    "hr",
-    "sk",
-    "sr",
-];
-
-pub fn is_valid_language_code(value: &str) -> bool {
-    // "auto" and "all" are SearXNG pseudo-languages; "all" means no language.
-    if value == "auto" || value == "all" {
-        return true;
-    }
-    // Accept any well-formed xx or xx-YY tag.
-    let parts: Vec<&str> = value.split('-').collect();
-    if parts.len() > 2 {
-        return false;
-    }
-    let primary = parts[0];
-    primary.len() == 2 && primary.chars().all(|c| c.is_ascii_alphabetic())
-        && parts[1..].iter().all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_alphabetic()))
-}
-
-/// Trait for the individual query-part parsers (port of `QueryPartParser`).
-trait QueryPartParser {
-    fn check(raw_value: &str) -> bool;
-    fn parse(&mut self, raw_value: &str, rq: &mut RawTextQuery) -> bool;
-}
-
-struct TimeoutParser;
-struct LanguageParser;
-struct ExternalBangParser;
-struct BangParser;
-struct FeelingLuckyParser;
-
-impl QueryPartParser for TimeoutParser {
-    fn check(raw_value: &str) -> bool {
-        raw_value.starts_with('<')
-    }
-
-    fn parse(&mut self, raw_value: &str, rq: &mut RawTextQuery) -> bool {
-        let value = &raw_value[1..];
-        if value.is_empty() {
-            return false;
-        }
-        let Some(parsed) = value.parse::<u32>().ok() else {
-            return false;
-        };
-        if parsed < 100 {
-            // below 100, the unit is the second (<3 = 3 seconds timeout)
-            rq.timeout_limit = Some(parsed as f32);
-        } else {
-            // 100 or above, the unit is the millisecond (<850 = 850ms)
-            rq.timeout_limit = Some(parsed as f32 / 1000.0);
-        }
-        true
-    }
-}
-
-impl QueryPartParser for LanguageParser {
-    fn check(raw_value: &str) -> bool {
-        raw_value.starts_with(':')
-    }
-
-    fn parse(&mut self, raw_value: &str, rq: &mut RawTextQuery) -> bool {
-        let value = raw_value[1..].to_lowercase().replace('_', "-");
-        if value.is_empty() {
-            return false;
-        }
-        // Match against known codes first (case-insensitive, with country
-        // name fallback for the small known set).
-        for lc in KNOWN_LANGUAGE_CODES {
-            let lc_lower = lc.to_lowercase();
-            if value == lc_lower || lc_lower.replace('-', " ") == value.replace('-', " ") {
-                if !rq.languages.contains(&lc.to_string()) {
-                    rq.languages.push(lc.to_string());
-                }
-                return true;
-            }
-        }
-        // Generic well-formed tag fallback.
-        if is_valid_language_code(&value) {
-            let normalized = normalize_language_tag(&value);
-            if !rq.languages.contains(&normalized) {
-                rq.languages.push(normalized);
-            }
-            return true;
-        }
-        false
-    }
-}
-
-fn normalize_language_tag(value: &str) -> String {
-    let parts: Vec<&str> = value.split('-').collect();
-    if parts.len() > 1 {
-        format!(
-            "{}-{}",
-            parts[0].to_lowercase(),
-            parts[1..].join("-").to_uppercase()
-        )
-    } else {
-        parts[0].to_string()
-    }
-}
-
-/// A tiny built-in external bang table (`!!g` → Google). Users can extend this
-/// via config later; the `!!` alone (feeling lucky) is handled separately.
-pub const EXTERNAL_BANGS: &[(&str, &str)] = &[
-    ("g", "https://www.google.com/search?q={query}"),
-    ("ddg", "https://duckduckgo.com/?q={query}"),
-    ("bing", "https://www.bing.com/search?q={query}"),
-    ("yt", "https://www.youtube.com/results?search_query={query}"),
-    ("wt", "https://en.wikipedia.org/wiki/Special:Search?search={query}"),
-    ("gh", "https://github.com/search?q={query}"),
-    ("so", "https://stackoverflow.com/search?q={query}"),
-    ("npm", "https://www.npmjs.com/search?q={query}"),
-    ("crates", "https://crates.io/search?q={query}"),
-    ("rstdocs", "https://docs.rs/releases/search?query={query}"),
-];
-
-impl QueryPartParser for ExternalBangParser {
-    fn check(raw_value: &str) -> bool {
-        raw_value.starts_with("!!") && raw_value.len() > 2
-    }
-
-    fn parse(&mut self, raw_value: &str, rq: &mut RawTextQuery) -> bool {
-        let value = raw_value[2..].to_lowercase();
-        if value.is_empty() {
-            return false;
-        }
-        for (name, _) in EXTERNAL_BANGS {
-            if *name == value {
-                rq.external_bang = Some(value);
-                return true;
-            }
-        }
-        false
-    }
-}
-
-impl QueryPartParser for BangParser {
-    fn check(raw_value: &str) -> bool {
-        raw_value.starts_with('!') && (raw_value.chars().nth(1) != Some('!'))
-    }
-
-    fn parse(&mut self, raw_value: &str, rq: &mut RawTextQuery) -> bool {
-        let value = raw_value[1..]
-            .replace(['-', '_'], " ")
-            .to_lowercase();
-        if value.is_empty() {
-            return false;
-        }
-        // engine shortcut ?
-        if let Some(engine) = rq.engine_shortcuts.get(&value) {
-            let engine = engine.clone();
-            rq.enginerefs.push(EngineRef {
-                name: engine,
-                category: "none".to_string(),
-            });
-            rq.specific = true;
-            return true;
-        }
-        // engine name ?
-        if rq.available_engines.contains(&value) {
-            rq.enginerefs.push(EngineRef {
-                name: value,
-                category: "none".to_string(),
-            });
-            rq.specific = true;
-            return true;
-        }
-        // category ?
-        if let Some(engines) = rq.categories.get(&value) {
-            for engine in engines {
-                if !rq.disabled_engines.contains(&(engine.clone(), value.clone())) {
-                    rq.enginerefs.push(EngineRef {
-                        name: engine.clone(),
-                        category: value.clone(),
-                    });
-                }
-            }
-            rq.specific = true;
-            return true;
-        }
-        false
-    }
-}
-
-impl QueryPartParser for FeelingLuckyParser {
-    fn check(raw_value: &str) -> bool {
-        raw_value == "!!"
-    }
-
-    fn parse(&mut self, _raw_value: &str, rq: &mut RawTextQuery) -> bool {
-        rq.redirect_to_first_result = true;
-        true
-    }
 }
 
 /// A parsed raw text query (port of `RawTextQuery`).
@@ -326,38 +74,9 @@ impl RawTextQuery {
             categories: categories.clone(),
             ..Default::default()
         };
-        rq._parse_query();
+        rq.parse_query_parts();
         tracing::trace!(target: "searxng_rs::query", query = ?rq.query, get_query = ?rq.get_query(), enginerefs = ?rq.enginerefs, languages = ?rq.languages, timeout_limit = ?rq.timeout_limit, external_bang = ?rq.external_bang, specific = ?rq.specific, redirect_to_first_result = ?rq.redirect_to_first_result, disabled_engines = ?rq.disabled_engines, "parsed query");
         rq
-    }
-
-    fn _parse_query(&mut self) {
-        let tokens: Vec<String> = self.query.split_whitespace().map(|s| s.to_string()).collect();
-        let last_index = tokens.len().saturating_sub(1);
-
-        for (i, part) in tokens.iter().enumerate() {
-            let mut special_part = false;
-
-            if TimeoutParser::check(part) {
-                special_part = TimeoutParser.parse(part, self);
-            } else if LanguageParser::check(part) {
-                special_part = LanguageParser.parse(part, self);
-            } else if ExternalBangParser::check(part) {
-                special_part = ExternalBangParser.parse(part, self);
-            } else if BangParser::check(part) {
-                special_part = BangParser.parse(part, self);
-            } else if FeelingLuckyParser::check(part) {
-                special_part = FeelingLuckyParser.parse(part, self);
-            }
-
-            let _ = i == last_index; // autocomplete position (unused for CLI/MCP)
-            let list = if special_part {
-                &mut self.query_parts
-            } else {
-                &mut self.user_query_parts
-            };
-            list.push(part.clone());
-        }
     }
 
     /// The pure user query without the special `!`, `:`, `<` parts.
@@ -381,16 +100,23 @@ mod tests {
     use super::*;
 
     fn test_rq(query: &str) -> RawTextQuery {
-        let shortcuts: HashMap<String, String> =
-            [("g".to_string(), "google".to_string())].into_iter().collect();
-        let cats: HashMap<String, Vec<String>> =
-            [("general".to_string(), vec!["google".to_string(), "bing".to_string()])]
-                .into_iter()
-                .collect();
+        let shortcuts: HashMap<String, String> = [("g".to_string(), "google".to_string())]
+            .into_iter()
+            .collect();
+        let cats: HashMap<String, Vec<String>> = [(
+            "general".to_string(),
+            vec!["google".to_string(), "bing".to_string()],
+        )]
+        .into_iter()
+        .collect();
         RawTextQuery::new(
             query,
             &[],
-            &["google".to_string(), "bing".to_string(), "duckduckgo".to_string()],
+            &[
+                "google".to_string(),
+                "bing".to_string(),
+                "duckduckgo".to_string(),
+            ],
             &shortcuts,
             &cats,
         )

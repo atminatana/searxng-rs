@@ -29,7 +29,9 @@ impl WikipediaEngine {
     fn language(&self, lang: Option<&str>) -> String {
         // 'all' maps to English, otherwise use the primary language subtag.
         match lang {
-            Some(l) if !l.is_empty() && l != "all" => l.split('-').next().unwrap_or("en").to_string(),
+            Some(l) if !l.is_empty() && l != "all" => {
+                l.split('-').next().unwrap_or("en").to_string()
+            }
             _ => "en".to_string(),
         }
     }
@@ -61,7 +63,11 @@ impl WikipediaEngine {
         let url = format!("{base}w/api.php?{qs}");
 
         let resp = client
-            .get_with_user_agent(&url, Some(language), HeaderValue::from_static(WIKIMEDIA_USER_AGENT))
+            .get_with_user_agent(
+                &url,
+                Some(language),
+                HeaderValue::from_static(WIKIMEDIA_USER_AGENT),
+            )
             .await
             .map_err(|e| EngineError::Request(e.to_string()))?;
 
@@ -138,7 +144,10 @@ fn parse_results(
         // strip <span class="searchmatch">..</span> markup
         let content = strip_html(&snippet);
         let url = format!("{base}wiki/{}", title.replace(' ', "_"));
-        let timestamp = item.get("timestamp").and_then(|t| t.as_str()).map(|s| s.to_string());
+        let timestamp = item
+            .get("timestamp")
+            .and_then(|t| t.as_str())
+            .map(|s| s.to_string());
 
         out.add(SearchResult {
             url,
@@ -158,7 +167,8 @@ fn strip_html(s: &str) -> String {
     // Remove all tags, then normalize whitespace (SearXNG's html_to_text).
     // Insert a space between inline elements so the extracted text keeps
     // word separation (e.g. "<b>a</b><i>b</i>" → "a b").
-    let inline_end = regex::Regex::new(r"(?s)</(span|a|abbr|b|i|em|u|s|strong|sub|sup|small|q|code)>").unwrap();
+    let inline_end =
+        regex::Regex::new(r"(?s)</(span|a|abbr|b|i|em|u|s|strong|sub|sup|small|q|code)>").unwrap();
     let s = inline_end.replace_all(s, "$0 ");
     let re = regex::Regex::new(r"(?s)<[^>]*>").unwrap();
     crate::engine::normalize_text(&re.replace_all(&s, ""))
@@ -176,8 +186,13 @@ mod tests {
         use std::sync::Arc;
         use std::time::Duration;
 
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind fixture");
-        let base = format!("http://{}/", listener.local_addr().expect("fixture address"));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind fixture");
+        let base = format!(
+            "http://{}/",
+            listener.local_addr().expect("fixture address")
+        );
         let router = Router::new().route(
             "/w/api.php",
             get(|headers: HeaderMap| async move {
@@ -211,13 +226,22 @@ mod tests {
             category: "general".to_string(),
         };
 
-        let result = engine.search_at(&params, &client, &base, "ru").await.expect("Wikipedia result");
+        let result = engine
+            .search_at(&params, &client, &base, "ru")
+            .await
+            .expect("Wikipedia result");
         assert_eq!(
             result.results[0].content,
-            format!("searxng-rs/{} (https://github.com/atminatana/searxng-rs)", crate::VERSION)
+            format!(
+                "searxng-rs/{} (https://github.com/atminatana/searxng-rs)",
+                crate::VERSION
+            )
         );
 
-        let response = client.get(&format!("{base}w/api.php"), None).await.expect("shared request");
+        let response = client
+            .get(&format!("{base}w/api.php"), None)
+            .await
+            .expect("shared request");
         let payload: Value = response.json().await.expect("shared response");
         assert_eq!(payload["query"]["search"][0]["snippet"], "shared-agent/1.0");
         server.abort();
@@ -241,7 +265,8 @@ mod tests {
 
     #[test]
     fn empty_results() {
-        let res = parse_results(&json!({}), "https://en.wikipedia.org/", "en", "wikipedia").unwrap();
+        let res =
+            parse_results(&json!({}), "https://en.wikipedia.org/", "en", "wikipedia").unwrap();
         assert!(res.results.is_empty());
     }
 

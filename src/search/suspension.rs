@@ -57,7 +57,10 @@ impl SuspensionRegistry {
 
     pub fn suspend(&self, engine: &str, now: Instant, duration: Duration, reason: &str) {
         let mut statuses = self.statuses.lock().expect("suspension registry poisoned");
-        statuses.entry(engine.to_string()).or_default().suspend(now, duration, reason);
+        statuses
+            .entry(engine.to_string())
+            .or_default()
+            .suspend(now, duration, reason);
         tracing::warn!(
             "[ENGINE] {engine} suspended for {}s: {reason} (continuous errors: {})",
             duration.as_secs(),
@@ -74,7 +77,9 @@ impl SuspensionRegistry {
 
     pub fn continuous_errors(&self, engine: &str) -> u32 {
         let statuses = self.statuses.lock().expect("suspension registry poisoned");
-        statuses.get(engine).map_or(0, |status| status.continuous_errors)
+        statuses
+            .get(engine)
+            .map_or(0, |status| status.continuous_errors)
     }
 }
 
@@ -115,7 +120,11 @@ mod tests {
         status.suspend(start, 10 * SECOND, "CAPTCHA required");
         assert_eq!(status.continuous_errors, 1);
         assert_eq!(status.remaining(start + 4 * SECOND), Some(6 * SECOND));
-        assert_eq!(status.remaining(start + 10 * SECOND), None, "end is exclusive");
+        assert_eq!(
+            status.remaining(start + 10 * SECOND),
+            None,
+            "end is exclusive"
+        );
 
         status.suspend(start + 10 * SECOND, 10 * SECOND, "CAPTCHA required");
         assert_eq!(status.continuous_errors, 2);
@@ -140,7 +149,10 @@ mod tests {
         let registry = SuspensionRegistry::default();
         registry.suspend("bing", now, 3 * SECOND, "Too many requests");
 
-        assert_eq!(registry.active("bing", now), Some(("Too many requests".to_string(), 3 * SECOND)));
+        assert_eq!(
+            registry.active("bing", now),
+            Some(("Too many requests".to_string(), 3 * SECOND))
+        );
         assert_eq!(registry.active("google", now), None);
         assert_eq!(registry.active("bing", now + 3 * SECOND), None);
 
@@ -158,7 +170,11 @@ mod tests {
         assert_eq!(seconds(&EngineError::Captcha), Some(3600));
         assert_eq!(seconds(&EngineError::TooManyRequests), Some(180));
         assert_eq!(seconds(&EngineError::CloudflareCaptcha), Some(1_296_000));
-        assert_eq!(seconds(&EngineError::Timeout), Some(5), "min(max_ban_time_on_fail, ban_time_on_fail)");
+        assert_eq!(
+            seconds(&EngineError::Timeout),
+            Some(5),
+            "min(max_ban_time_on_fail, ban_time_on_fail)"
+        );
         assert_eq!(seconds(&EngineError::Request("reset".into())), Some(5));
         assert_eq!(seconds(&EngineError::Http(503)), Some(5));
         assert_eq!(seconds(&EngineError::Parse("bad json".into())), None);
@@ -171,7 +187,13 @@ mod tests {
         let mut search = Search::default();
         search.suspended_times.captcha = 0;
         search.ban_time_on_fail = 0;
-        assert_eq!(suspension_time(&EngineError::Captcha, &search), Some(Duration::ZERO));
-        assert_eq!(suspension_time(&EngineError::Timeout, &search), Some(Duration::ZERO));
+        assert_eq!(
+            suspension_time(&EngineError::Captcha, &search),
+            Some(Duration::ZERO)
+        );
+        assert_eq!(
+            suspension_time(&EngineError::Timeout, &search),
+            Some(Duration::ZERO)
+        );
     }
 }

@@ -114,13 +114,31 @@ fn parse_results(body: &str, engine_name: &str) -> EngineResults {
     let source_sel = Selector::parse(r#"div[class="lnkw"] a"#).unwrap();
 
     for item in doc.select(&item_sel) {
-        let Some(iusc) = item.select(&iusc_sel).next() else { continue };
-        let Some(m_raw) = attr(&iusc, "m") else { continue };
-        let Ok(md) = serde_json::from_str::<serde_json::Value>(&m_raw) else { continue };
+        let Some(iusc) = item.select(&iusc_sel).next() else {
+            continue;
+        };
+        let Some(m_raw) = attr(&iusc, "m") else {
+            continue;
+        };
+        let Ok(md) = serde_json::from_str::<serde_json::Value>(&m_raw) else {
+            continue;
+        };
 
-        let url = md.get("purl").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        let img_src = md.get("murl").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        let thumb = md.get("turl").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let url = md
+            .get("purl")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let img_src = md
+            .get("murl")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let thumb = md
+            .get("turl")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
         if url.is_empty() || img_src.is_empty() {
             continue;
         }
@@ -174,8 +192,14 @@ mod tests {
         let res = parse_results(html, "bing_images");
         assert_eq!(res.results.len(), 1);
         assert_eq!(res.results[0].url, "https://example.com/page");
-        assert_eq!(res.results[0].img_src.as_deref(), Some("https://img.com/photo.jpg"));
-        assert_eq!(res.results[0].thumbnail.as_deref(), Some("https://thumb.com/t.jpg"));
+        assert_eq!(
+            res.results[0].img_src.as_deref(),
+            Some("https://img.com/photo.jpg")
+        );
+        assert_eq!(
+            res.results[0].thumbnail.as_deref(),
+            Some("https://thumb.com/t.jpg")
+        );
         assert_eq!(res.results[0].title, "Photo title");
     }
 

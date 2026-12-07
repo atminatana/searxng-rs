@@ -42,7 +42,8 @@ impl WikidataEngine {
 
         let requested_language = params.language().unwrap_or("en").to_ascii_lowercase();
         let language = search_language(&requested_language);
-        let mut url = Url::parse(endpoint).map_err(|error| EngineError::Parse(error.to_string()))?;
+        let mut url =
+            Url::parse(endpoint).map_err(|error| EngineError::Parse(error.to_string()))?;
         url.query_pairs_mut()
             .append_pair("action", "wbsearchentities")
             .append_pair("format", "json")
@@ -65,7 +66,10 @@ impl WikidataEngine {
             return Err(error);
         }
 
-        let body = response.text().await.map_err(|error| EngineError::Request(error.to_string()))?;
+        let body = response
+            .text()
+            .await
+            .map_err(|error| EngineError::Request(error.to_string()))?;
         parse_results(&body, &self.base.name)
     }
 }
@@ -74,9 +78,10 @@ fn search_language(language: &str) -> &str {
     match language {
         "auto" => "en",
         // Regional tags from the query parser that wbsearchentities does not accept.
-        "en-au" | "es-es" | "es-mx" | "es-ar" | "fr-fr" | "fr-ca" | "fr-be"
-        | "de-de" | "it-it" | "pt-pt" | "ru-ru" | "ja-jp" | "ko-kr" | "nl-nl"
-        | "sv-se" => language.split('-').next().unwrap_or(language),
+        "en-au" | "es-es" | "es-mx" | "es-ar" | "fr-fr" | "fr-ca" | "fr-be" | "de-de" | "it-it"
+        | "pt-pt" | "ru-ru" | "ja-jp" | "ko-kr" | "nl-nl" | "sv-se" => {
+            language.split('-').next().unwrap_or(language)
+        }
         _ => language,
     }
 }
@@ -125,14 +130,18 @@ struct EntityMatch {
 }
 
 fn parse_results(body: &str, engine_name: &str) -> Result<EngineResults, EngineError> {
-    let parsed = serde_json::from_str(body).map_err(|error| EngineError::Parse(error.to_string()))?;
+    let parsed =
+        serde_json::from_str(body).map_err(|error| EngineError::Parse(error.to_string()))?;
     let matches = match parsed {
         ApiResponse::Matches { search } => search,
         ApiResponse::Error { error } if error.code == "ratelimited" => {
             return Err(EngineError::TooManyRequests);
         }
         ApiResponse::Error { error } => {
-            return Err(EngineError::Parse(format!("Wikidata {}: {}", error.code, error.info)));
+            return Err(EngineError::Parse(format!(
+                "Wikidata {}: {}",
+                error.code, error.info
+            )));
         }
     };
     let mut results = EngineResults::default();
@@ -151,7 +160,10 @@ fn parse_results(body: &str, engine_name: &str) -> Result<EngineResults, EngineE
         };
         results.add(SearchResult {
             url: format!("{ENTITY_URL}{}", item.id),
-            title: item.label.filter(|label| !label.trim().is_empty()).unwrap_or(item.id),
+            title: item
+                .label
+                .filter(|label| !label.trim().is_empty())
+                .unwrap_or(item.id),
             content,
             engine: engine_name.to_string(),
             ..Default::default()
@@ -177,9 +189,15 @@ mod tests {
         assert_eq!(results.results[0].content, "Q90 — столица Франции");
         assert_eq!(results.results[1].title, "Q42");
         assert_eq!(results.results[1].content, "Q42");
-        assert!(parse_results(r#"{"search":[]}"#, "wikidata").unwrap().results.is_empty());
+        assert!(parse_results(r#"{"search":[]}"#, "wikidata")
+            .unwrap()
+            .results
+            .is_empty());
         assert!(matches!(
-            parse_results(r#"{"error":{"code":"ratelimited","info":"Slow down"}}"#, "wikidata"),
+            parse_results(
+                r#"{"error":{"code":"ratelimited","info":"Slow down"}}"#,
+                "wikidata"
+            ),
             Err(EngineError::TooManyRequests)
         ));
         assert!(matches!(
@@ -199,31 +217,45 @@ mod tests {
 
         let router = Router::new().route(
             "/w/api.php",
-            get(|Query(params): Query<HashMap<String, String>>, headers: HeaderMap| async move {
-                let expected_language = match params["search"].as_str() {
-                    "Париж & окрестности" => "ru",
-                    "Paris" => "en-us",
-                    "Lisboa" => "pt-br",
-                    "Мінск" => "be-tarask",
-                    _ => return Json(json!({"error":{"code":"fixture","info":"Unexpected query"}})),
-                };
-                let valid = params["action"] == "wbsearchentities"
-                    && params["type"] == "item"
-                    && params["language"] == expected_language
-                    && params["uselang"] == expected_language
-                    && params["limit"] == "7"
-                    && params["continue"] == "7"
-                    && headers[USER_AGENT]
-                        == format!("searxng-rs/{} (https://github.com/atminatana/searxng-rs)", crate::VERSION);
-                if valid {
-                    Json(json!({"search":[{"id":"Q90","label":"Париж"}]}))
-                } else {
-                    Json(json!({"error":{"code":"fixture","info":"Unexpected search request"}}))
-                }
-            }),
+            get(
+                |Query(params): Query<HashMap<String, String>>, headers: HeaderMap| async move {
+                    let expected_language = match params["search"].as_str() {
+                        "Париж & окрестности" => "ru",
+                        "Paris" => "en-us",
+                        "Lisboa" => "pt-br",
+                        "Мінск" => "be-tarask",
+                        _ => {
+                            return Json(
+                                json!({"error":{"code":"fixture","info":"Unexpected query"}}),
+                            )
+                        }
+                    };
+                    let valid = params["action"] == "wbsearchentities"
+                        && params["type"] == "item"
+                        && params["language"] == expected_language
+                        && params["uselang"] == expected_language
+                        && params["limit"] == "7"
+                        && params["continue"] == "7"
+                        && headers[USER_AGENT]
+                            == format!(
+                                "searxng-rs/{} (https://github.com/atminatana/searxng-rs)",
+                                crate::VERSION
+                            );
+                    if valid {
+                        Json(json!({"search":[{"id":"Q90","label":"Париж"}]}))
+                    } else {
+                        Json(json!({"error":{"code":"fixture","info":"Unexpected search request"}}))
+                    }
+                },
+            ),
         );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind fixture");
-        let endpoint = format!("http://{}/w/api.php", listener.local_addr().expect("fixture address"));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind fixture");
+        let endpoint = format!(
+            "http://{}/w/api.php",
+            listener.local_addr().expect("fixture address")
+        );
         let server = tokio::spawn(async move {
             axum::serve(listener, router).await.expect("serve fixture");
         });
@@ -257,7 +289,9 @@ mod tests {
         ] {
             params.query = query.to_string();
             params.languages = vec![language.to_string()];
-            let results = engine.search_at(&params, &client, &endpoint).await
+            let results = engine
+                .search_at(&params, &client, &endpoint)
+                .await
                 .unwrap_or_else(|error| panic!("fixture search for {language}: {error}"));
             assert_eq!(results.results[0].url, "https://www.wikidata.org/wiki/Q90");
         }

@@ -176,7 +176,10 @@ mod tests {
 
     #[test]
     fn unescapes_entities() {
-        assert_eq!(html_unescape("a&amp;b &#39;q&#39; &quot;x&quot;"), "a&b 'q' \"x\"");
+        assert_eq!(
+            html_unescape("a&amp;b &#39;q&#39; &quot;x&quot;"),
+            "a&b 'q' \"x\""
+        );
     }
 
     #[test]

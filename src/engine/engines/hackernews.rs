@@ -97,14 +97,21 @@ fn urlencode(s: &str) -> String {
 
 fn parse_results(json: &Value, engine_name: &str) -> EngineResults {
     let mut out = EngineResults::default();
-    let hits = json.get("hits").and_then(|h| h.as_array()).cloned().unwrap_or_default();
+    let hits = json
+        .get("hits")
+        .and_then(|h| h.as_array())
+        .cloned()
+        .unwrap_or_default();
 
     for hit in hits {
         let Some(object_id) = hit.get("objectID").and_then(|v| v.as_str()) else {
             continue;
         };
         let points = hit.get("points").and_then(|v| v.as_i64()).unwrap_or(0);
-        let num_comments = hit.get("num_comments").and_then(|v| v.as_i64()).unwrap_or(0);
+        let num_comments = hit
+            .get("num_comments")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0);
 
         let content = hit
             .get("url")
@@ -125,14 +132,11 @@ fn parse_results(json: &Value, engine_name: &str) -> EngineResults {
                     .unwrap_or_default()
             });
 
-        let published = hit
-            .get("created_at_i")
-            .and_then(|v| v.as_i64())
-            .map(|ts| {
-                let secs = ts as u64;
-                let _ = secs;
-                ts.to_string()
-            });
+        let published = hit.get("created_at_i").and_then(|v| v.as_i64()).map(|ts| {
+            let secs = ts as u64;
+            let _ = secs;
+            ts.to_string()
+        });
 
         out.add(SearchResult {
             url: format!("https://news.ycombinator.com/item?id={object_id}"),

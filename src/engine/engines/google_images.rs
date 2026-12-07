@@ -45,10 +45,23 @@ impl Engine for GoogleImagesEngine {
         client: &HttpClient,
     ) -> Result<EngineResults, EngineError> {
         let start = (params.pageno.saturating_sub(1)) * 10;
-        let filter = if params.safesearch > 0 { "active" } else { "images" };
+        let filter = if params.safesearch > 0 {
+            "active"
+        } else {
+            "images"
+        };
         let mut args: Vec<(String, String)> = vec![
             ("q".into(), params.query.clone()),
-            ("hl".into(), params.language().unwrap_or("en").split('-').next().unwrap_or("en").to_string()),
+            (
+                "hl".into(),
+                params
+                    .language()
+                    .unwrap_or("en")
+                    .split('-')
+                    .next()
+                    .unwrap_or("en")
+                    .to_string(),
+            ),
             ("tbm".into(), "isch".into()),
             ("safe".into(), filter.into()),
             ("ie".into(), "utf8".into()),
@@ -106,8 +119,12 @@ fn parse_results(body: &str, engine_name: &str) -> EngineResults {
     let link_sel = Selector::parse(r#"a[href*="/imgres?"]"#).unwrap();
 
     for link in doc.select(&link_sel) {
-        let Some(href) = attr(&link, "href") else { continue };
-        let Some(qs) = href.split_once('?').map(|(_, q)| q) else { continue };
+        let Some(href) = attr(&link, "href") else {
+            continue;
+        };
+        let Some(qs) = href.split_once('?').map(|(_, q)| q) else {
+            continue;
+        };
         let query = parse_qs(qs);
 
         let img_src = query.get("imgurl").cloned().unwrap_or_default();
@@ -130,7 +147,10 @@ fn parse_results(body: &str, engine_name: &str) -> EngineResults {
             .decode_utf8_lossy()
             .to_string();
         let title = if title.is_empty() {
-            url::Url::parse(&url).ok().and_then(|u| u.host_str().map(|h| h.to_string())).unwrap_or_default()
+            url::Url::parse(&url)
+                .ok()
+                .and_then(|u| u.host_str().map(|h| h.to_string()))
+                .unwrap_or_default()
         } else {
             title
         };
@@ -191,8 +211,14 @@ mod tests {
         assert_eq!(res.results.len(), 1);
         assert_eq!(res.results[0].url, "https://example.com/page");
         assert_eq!(res.results[0].title, "photo.jpg");
-        assert_eq!(res.results[0].img_src.as_deref(), Some("https://img.com/photo.jpg"));
-        assert_eq!(res.results[0].thumbnail.as_deref(), Some("https://encrypted-tbn0.gstatic.com/images?q=tbn:123abc"));
+        assert_eq!(
+            res.results[0].img_src.as_deref(),
+            Some("https://img.com/photo.jpg")
+        );
+        assert_eq!(
+            res.results[0].thumbnail.as_deref(),
+            Some("https://encrypted-tbn0.gstatic.com/images?q=tbn:123abc")
+        );
         assert_eq!(res.results[0].content, "640 x 480");
     }
 

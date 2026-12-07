@@ -22,7 +22,11 @@ async fn http_search_returns_local_json_result() {
     let mut engine_client = HttpClient::from_config(&config).expect("create engine HTTP client");
     Arc::make_mut(&mut engine_client).client = client.clone();
     let registry = Arc::new(EngineRegistry::from_config(&config, &engine_client));
-    let search = Arc::new(SearchEngine::new(registry.clone(), engine_client, config.clone()));
+    let search = Arc::new(SearchEngine::new(
+        registry.clone(),
+        engine_client,
+        config.clone(),
+    ));
     let api = common::LoopbackServer::start(api::router(AppState {
         config,
         registry,
@@ -51,7 +55,10 @@ async fn http_search_returns_local_json_result() {
     assert_eq!(response.status(), reqwest::StatusCode::OK);
     let payload: Value = response.json().await.expect("decode empty search response");
     assert_eq!(payload["query"], "no matches");
-    assert!(payload["results"].as_array().expect("results array").is_empty());
+    assert!(payload["results"]
+        .as_array()
+        .expect("results array")
+        .is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
@@ -69,11 +76,23 @@ async fn cli_explicit_engines_override_bang_and_empty_list_falls_back() {
             .env("NO_PROXY", "127.0.0.1")
             .output()
             .expect("run CLI search");
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         let stdout = String::from_utf8(output.stdout).expect("UTF-8 CLI output");
-        let json = stdout.lines().skip_while(|line| *line != "{").collect::<Vec<_>>().join("\n");
+        let json = stdout
+            .lines()
+            .skip_while(|line| *line != "{")
+            .collect::<Vec<_>>()
+            .join("\n");
         let payload: Value = serde_json::from_str(&json).expect("decode CLI search");
         let results = payload["results"].as_array().expect("results array");
-        assert_eq!(results.len(), expected_results, "engines={engines:?}: {payload}");
+        assert_eq!(
+            results.len(),
+            expected_results,
+            "engines={engines:?}: {payload}"
+        );
     }
 }

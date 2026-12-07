@@ -44,7 +44,11 @@ impl Engine for PypiEngine {
         params: &EngineParams,
         client: &HttpClient,
     ) -> Result<EngineResults, EngineError> {
-        let qs = format!("q={}&page={}", urlencode(&params.query), params.pageno.max(1));
+        let qs = format!(
+            "q={}&page={}",
+            urlencode(&params.query),
+            params.pageno.max(1)
+        );
         let url = format!("{BASE_URL}/search/?{qs}");
 
         let resp = client

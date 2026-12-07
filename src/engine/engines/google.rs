@@ -5,9 +5,9 @@
 use async_trait::async_trait;
 use scraper::{Html, Selector};
 
+use crate::engine::engines::{attr, text_of, ScrapeEngineBase};
 use crate::engine::http::HttpClient;
 use crate::engine::{Engine, EngineError, EngineParams, EngineResults, SearchResult};
-use crate::engine::engines::{attr, text_of, ScrapeEngineBase};
 
 const SEARCH_URL: &str = "https://www.google.com/wml/search";
 
@@ -64,11 +64,28 @@ impl Engine for GoogleEngine {
 
         let mut args: Vec<(String, String)> = vec![
             ("q".into(), params.query.clone()),
-            ("hl".into(), params.language().unwrap_or("en").split('-').next().unwrap_or("en").to_string()),
+            (
+                "hl".into(),
+                params
+                    .language()
+                    .unwrap_or("en")
+                    .split('-')
+                    .next()
+                    .unwrap_or("en")
+                    .to_string(),
+            ),
             (
                 "lr".into(),
                 if params.language().is_some() {
-                    format!("lang_{}", params.language().unwrap_or("en").split('-').next().unwrap_or("en"))
+                    format!(
+                        "lang_{}",
+                        params
+                            .language()
+                            .unwrap_or("en")
+                            .split('-')
+                            .next()
+                            .unwrap_or("en")
+                    )
                 } else {
                     String::new()
                 },

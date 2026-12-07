@@ -46,7 +46,10 @@ impl Engine for DockerHubEngine {
         client: &HttpClient,
     ) -> Result<EngineResults, EngineError> {
         let from = PAGE_SIZE * params.pageno.saturating_sub(1);
-        let qs = format!("query={}&from={from}&size={PAGE_SIZE}", urlencode(&params.query));
+        let qs = format!(
+            "query={}&from={from}&size={PAGE_SIZE}",
+            urlencode(&params.query)
+        );
         let url = format!("{BASE_URL}/api/search/v3/catalog/search?{qs}");
 
         let resp = client
@@ -76,7 +79,11 @@ fn urlencode(s: &str) -> String {
 
 fn parse_results(json: &Value, engine_name: &str) -> EngineResults {
     let mut out = EngineResults::default();
-    let items = json.get("results").and_then(|r| r.as_array()).cloned().unwrap_or_default();
+    let items = json
+        .get("results")
+        .and_then(|r| r.as_array())
+        .cloned()
+        .unwrap_or_default();
 
     for item in items {
         let Some(name) = item.get("name").and_then(|v| v.as_str()) else {
@@ -141,8 +148,14 @@ mod tests {
         let res = parse_results(&json, "docker_hub");
         assert_eq!(res.results.len(), 1);
         assert_eq!(res.results[0].title, "postgres");
-        assert_eq!(res.results[0].url, "https://hub.docker.com/_/library/postgres");
-        assert_eq!(res.results[0].thumbnail.as_deref(), Some("https://hub.docker.com/l.png"));
+        assert_eq!(
+            res.results[0].url,
+            "https://hub.docker.com/_/library/postgres"
+        );
+        assert_eq!(
+            res.results[0].thumbnail.as_deref(),
+            Some("https://hub.docker.com/l.png")
+        );
     }
 
     #[test]

@@ -93,9 +93,17 @@ fn parse_results(json: &[Value], engine_name: &str) -> EngineResults {
             .map(|s| s.to_string());
 
         out.add(SearchResult {
-            url: item.get("web_url").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            url: item
+                .get("web_url")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
             title: name.to_string(),
-            content: item.get("description").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            content: item
+                .get("description")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
             engine: engine_name.to_string(),
             thumbnail: avatar_url,
             published_date: published,
@@ -112,19 +120,20 @@ mod tests {
 
     #[test]
     fn parses_projects() {
-        let json = vec![
-            json!({
-                "name": "gitlab",
-                "web_url": "https://gitlab.com/gitlab-org/gitlab",
-                "description": "GitLab CE",
-                "last_activity_at": "2024-01-01T00:00:00Z",
-                "avatar_url": "https://gitlab.com/a.png"
-            }),
-        ];
+        let json = vec![json!({
+            "name": "gitlab",
+            "web_url": "https://gitlab.com/gitlab-org/gitlab",
+            "description": "GitLab CE",
+            "last_activity_at": "2024-01-01T00:00:00Z",
+            "avatar_url": "https://gitlab.com/a.png"
+        })];
         let res = parse_results(&json, "gitlab");
         assert_eq!(res.results.len(), 1);
         assert_eq!(res.results[0].title, "gitlab");
-        assert_eq!(res.results[0].published_date.as_deref(), Some("2024-01-01T00:00:00Z"));
+        assert_eq!(
+            res.results[0].published_date.as_deref(),
+            Some("2024-01-01T00:00:00Z")
+        );
     }
 
     #[test]

@@ -62,7 +62,10 @@ impl Engine for StartpageEngine {
             ("abd".into(), "1".into()),
             ("abe".into(), "1".into()),
             ("qsr".into(), "all".into()),
-            ("qadf".into(), SAFESEARCH_MAP[(params.safesearch as usize).min(2)].into()),
+            (
+                "qadf".into(),
+                SAFESEARCH_MAP[(params.safesearch as usize).min(2)].into(),
+            ),
         ];
         if let Some(lang) = params.language() {
             let lang = lang.split('-').next().unwrap_or("en").to_string();
@@ -77,7 +80,12 @@ impl Engine for StartpageEngine {
         let cookie = build_preferences_cookie(params);
 
         let resp = client
-            .post_with(SEARCH_URL, &args, params.language(), &[("preferences".to_string(), cookie)])
+            .post_with(
+                SEARCH_URL,
+                &args,
+                params.language(),
+                &[("preferences".to_string(), cookie)],
+            )
             .await
             .map_err(|e| EngineError::Request(e.to_string()))?;
 
@@ -137,12 +145,23 @@ async fn fetch_sc_code(client: &HttpClient) -> Result<String, EngineError> {
 
 /// Build the `preferences` cookie exactly as Startpage's search form does.
 fn build_preferences_cookie(params: &EngineParams) -> String {
-    let language = params.language().and_then(|l| l.split('-').next()).unwrap_or("en").to_string();
-    let engine_language = if params.language().is_some() { Some(language) } else { None };
+    let language = params
+        .language()
+        .and_then(|l| l.split('-').next())
+        .unwrap_or("en")
+        .to_string();
+    let engine_language = if params.language().is_some() {
+        Some(language)
+    } else {
+        None
+    };
 
     let mut cookie: Vec<(String, String)> = vec![
         ("date_time".into(), "world".into()),
-        ("disable_family_filter".into(), SAFESEARCH_MAP[(params.safesearch as usize).min(2)].into()),
+        (
+            "disable_family_filter".into(),
+            SAFESEARCH_MAP[(params.safesearch as usize).min(2)].into(),
+        ),
         ("disable_open_in_new_window".into(), "0".into()),
         ("enable_post_method".into(), "1".into()),
         ("enable_proxy_safety_suggest".into(), "1".into()),
@@ -198,7 +217,10 @@ fn parse_results(body: &str, engine_name: &str) -> EngineResults {
             let Some(title) = item.get("title").and_then(|v| v.as_str()) else {
                 continue;
             };
-            let description = item.get("description").and_then(|v| v.as_str()).unwrap_or("");
+            let description = item
+                .get("description")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
             out.add(SearchResult {
                 url: click_url.to_string(),
                 title: title.to_string(),
