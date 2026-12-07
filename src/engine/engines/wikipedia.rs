@@ -1,9 +1,10 @@
 //! Wikipedia engine. Port of `searx/engines/mediawiki.py` from SearXNG.
 
 use async_trait::async_trait;
+use reqwest::header::HeaderValue;
 use serde_json::Value;
 
-use crate::engine::engines::ScrapeEngineBase;
+use super::{ScrapeEngineBase, WIKIMEDIA_USER_AGENT};
 use crate::engine::http::HttpClient;
 use crate::engine::{Engine, EngineError, EngineParams, EngineResults, SearchResult};
 
@@ -32,6 +33,53 @@ impl WikipediaEngine {
             _ => "en".to_string(),
         }
     }
+    async fn search_at(
+        &self,
+        params: &EngineParams,
+        client: &HttpClient,
+        base: &str,
+        language: &str,
+    ) -> Result<EngineResults, EngineError> {
+        let offset = (params.pageno.saturating_sub(1)) * PAGE_SIZE;
+        let args = [
+            ("action", "query"),
+            ("list", "search"),
+            ("format", "json"),
+            ("srsearch", &params.query),
+            ("sroffset", &offset.to_string()),
+            ("srlimit", &PAGE_SIZE.to_string()),
+            ("srwhat", "nearmatch"),
+            ("srprop", "snippet|timestamp"),
+            ("srsort", "relevance"),
+            ("srenablerewrites", "1"),
+        ];
+        let qs = args
+            .iter()
+            .map(|(k, v)| format!("{k}={}", urlencode(v)))
+            .collect::<Vec<_>>()
+            .join("&");
+        let url = format!("{base}w/api.php?{qs}");
+
+        let resp = client
+            .get_with_user_agent(&url, Some(language), HeaderValue::from_static(WIKIMEDIA_USER_AGENT))
+            .await
+            .map_err(|e| EngineError::Request(e.to_string()))?;
+
+        let status = resp.status().as_u16();
+        if let Some(err) = EngineError::from_status(status) {
+            return Err(err);
+        }
+
+        let body = resp
+            .text()
+            .await
+            .map_err(|e| EngineError::Request(e.to_string()))?;
+
+        let json: Value =
+            serde_json::from_str(&body).map_err(|e| EngineError::Parse(e.to_string()))?;
+
+        parse_results(&json, base, language, &self.base.name)
+    }
 }
 
 #[async_trait]
@@ -55,46 +103,7 @@ impl Engine for WikipediaEngine {
     ) -> Result<EngineResults, EngineError> {
         let language = self.language(params.language());
         let base = BASE_URL.replace("{language}", &language);
-
-        let offset = (params.pageno.saturating_sub(1)) * PAGE_SIZE;
-        let args = [
-            ("action", "query"),
-            ("list", "search"),
-            ("format", "json"),
-            ("srsearch", &params.query),
-            ("sroffset", &offset.to_string()),
-            ("srlimit", &PAGE_SIZE.to_string()),
-            ("srwhat", "nearmatch"),
-            ("srprop", "snippet|timestamp"),
-            ("srsort", "relevance"),
-            ("srenablerewrites", "1"),
-        ];
-        let qs = args
-            .iter()
-            .map(|(k, v)| format!("{k}={}", urlencode(v)))
-            .collect::<Vec<_>>()
-            .join("&");
-        let url = format!("{base}w/api.php?{qs}");
-
-        let resp = client
-            .get(&url, Some(&language))
-            .await
-            .map_err(|e| EngineError::Request(e.to_string()))?;
-
-        let status = resp.status().as_u16();
-        if let Some(err) = EngineError::from_status(status) {
-            return Err(err);
-        }
-
-        let body = resp
-            .text()
-            .await
-            .map_err(|e| EngineError::Request(e.to_string()))?;
-
-        let json: Value =
-            serde_json::from_str(&body).map_err(|e| EngineError::Parse(e.to_string()))?;
-
-        parse_results(&json, &base, &language, &self.base.name)
+        self.search_at(params, client, &base, &language).await
     }
 }
 
@@ -159,6 +168,60 @@ fn strip_html(s: &str) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[tokio::test]
+    async fn wikipedia_identifies_itself_without_changing_the_shared_user_agent() {
+        use axum::{routing::get, Json, Router};
+        use reqwest::header::{HeaderMap, USER_AGENT};
+        use std::sync::Arc;
+        use std::time::Duration;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind fixture");
+        let base = format!("http://{}/", listener.local_addr().expect("fixture address"));
+        let router = Router::new().route(
+            "/w/api.php",
+            get(|headers: HeaderMap| async move {
+                let agent = headers[USER_AGENT].to_str().expect("valid user agent");
+                Json(json!({"query": {"search": [{"title": "Rust", "snippet": agent}]}}))
+            }),
+        );
+        let server = tokio::spawn(async move {
+            axum::serve(listener, router).await.expect("serve fixture");
+        });
+        let mut client = HttpClient::new(&crate::config::Outgoing::default()).expect("http client");
+        Arc::make_mut(&mut client).client = reqwest::Client::builder()
+            .no_proxy()
+            .user_agent("shared-agent/1.0")
+            .timeout(Duration::from_secs(5))
+            .build()
+            .expect("loopback client");
+        let engine = WikipediaEngine::new(&crate::engine::EngineSpec {
+            name: "wikipedia".to_string(),
+            enabled: true,
+            weight: 1.0,
+            timeout: None,
+            categories: vec!["general".to_string()],
+            custom: None,
+        });
+        let params = EngineParams {
+            query: "Rust".to_string(),
+            languages: vec!["ru".to_string()],
+            safesearch: 0,
+            pageno: 1,
+            category: "general".to_string(),
+        };
+
+        let result = engine.search_at(&params, &client, &base, "ru").await.expect("Wikipedia result");
+        assert_eq!(
+            result.results[0].content,
+            format!("searxng-rs/{} (https://github.com/atminatana/searxng-rs)", crate::VERSION)
+        );
+
+        let response = client.get(&format!("{base}w/api.php"), None).await.expect("shared request");
+        let payload: Value = response.json().await.expect("shared response");
+        assert_eq!(payload["query"]["search"][0]["snippet"], "shared-agent/1.0");
+        server.abort();
+    }
 
     #[test]
     fn parses_api_response() {

@@ -236,6 +236,7 @@ impl SearchEngine {
                 let resp = SearchResponse {
                     redirect_url: Some(first.url.clone()),
                     results: container.results.clone(),
+                    outcomes,
                     ..Default::default()
                 };
                 tracing::trace!(target: "searxng_rs::search", redirect_url = ?resp.redirect_url, results = resp.results.len(), time = ?start.elapsed().as_secs_f64(), "search response (feeling lucky)");

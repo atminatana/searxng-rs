@@ -19,7 +19,11 @@ use serde::{Deserialize, Serialize};
 use crate::config::Mcp;
 use crate::engine::{EngineRegistry, EngineSpec};
 use crate::query::select_engine_refs;
-use crate::search::{parse_query, EngineOutcome, SearchEngine, SearchQuery};
+use crate::search::{parse_query, SearchEngine, SearchQuery};
+
+mod search_diagnostics;
+
+use search_diagnostics::{describe_empty_search, detailed_response};
 
 /// Arguments of the `search` MCP tool.
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema, Serialize)]
@@ -29,7 +33,7 @@ struct SearchToolArgs {
     /// Comma-separated engine names to query (e.g. "bing,duckduckgo"); valid
     /// names and their categories are listed by `engine_status`. Named engines
     /// of any category (general, it, news, images) can be requested; unknown
-    /// names are reported as "unknown engine" when nothing is found.
+    /// names are reported when nothing is found or diagnostics are requested.
     /// Empty names (stray commas) are ignored. Omitted, empty or no names
     /// left: engines picked by `!bang` shortcuts in `query`, otherwise the
     /// enabled "general" engines.
@@ -44,6 +48,10 @@ struct SearchToolArgs {
     /// Result page number (1 through the server's configured maximum).
     #[serde(default)]
     pageno: Option<u32>,
+    /// Return a JSON object with results, engine errors and unknown names,
+    /// including when some engines succeeded. Default: false (legacy response).
+    #[serde(default)]
+    include_diagnostics: bool,
 }
 
 /// Arguments of the `engine_status` MCP tool.
@@ -69,7 +77,7 @@ impl SearchMcpServer {
 impl SearchMcpServer {
     /// Metasearch across multiple search engines in parallel. Returns results
     /// with title, url and content snippet for each hit.
-    #[tool(description = "Run a web meta-search across multiple engines.")]
+    #[tool(description = "Run a web meta-search across multiple engines. Set include_diagnostics to true to see partial engine failures alongside results.")]
     async fn search(
         &self,
         Parameters(args): Parameters<SearchToolArgs>,
@@ -112,6 +120,14 @@ impl SearchMcpServer {
                 return Err(err);
             }
         };
+
+        if args.include_diagnostics {
+            let json = detailed_response(&resp, &unknown_engines)
+                .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
+            tracing::info!("[RESP] mcp::search -> results={}, diagnostics=true, time={:.3}s",
+                resp.results.len(), start.elapsed().as_secs_f64());
+            return Ok(json);
+        }
 
         if let Some(url) = resp.redirect_url {
             let r = Ok(format!("redirect: {url}"));
@@ -167,7 +183,7 @@ impl SearchMcpServer {
 /// Built-in engines from most to least popular, by the approximate worldwide
 /// popularity of the underlying service (web search: market share; others:
 /// site traffic). Used only to order the `engine_status` output.
-const ENGINES_BY_POPULARITY: [&str; 21] = [
+const ENGINES_BY_POPULARITY: [&str; 22] = [
     "google",
     "bing",
     "yandex",
@@ -175,6 +191,7 @@ const ENGINES_BY_POPULARITY: [&str; 21] = [
     "baidu",
     "duckduckgo",
     "wikipedia",
+    "wikidata",
     "naver",
     "brave",
     "startpage",
@@ -215,31 +232,6 @@ fn find_unknown_engines(query: &SearchQuery, registry: &EngineRegistry) -> Vec<S
         }
     }
     unknown
-}
-
-/// Reply for a search without results. Unknown engine names and engine
-/// failures (CAPTCHA, HTTP 403, timeout, ...) are listed so the client can
-/// tell "nothing found" from "the engine did not answer". Engine errors are
-/// sorted by engine name: outcomes arrive in completion order, which is not
-/// deterministic.
-fn describe_empty_search(unknown_engines: &[String], outcomes: &[EngineOutcome]) -> String {
-    let mut engine_errors: Vec<String> = outcomes
-        .iter()
-        .filter_map(|outcome| {
-            let error = outcome.error.as_ref()?;
-            Some(format!("{}: {error}", outcome.engine))
-        })
-        .collect();
-    engine_errors.sort();
-
-    let mut message = "no results".to_string();
-    if !unknown_engines.is_empty() {
-        message.push_str(&format!("; unknown engine: {}", unknown_engines.join(", ")));
-    }
-    if !engine_errors.is_empty() {
-        message.push_str(&format!("; engine errors: {}", engine_errors.join("; ")));
-    }
-    message
 }
 
 /// Serve the MCP server over stdio until the client disconnects.
@@ -289,6 +281,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::search::EngineOutcome;
     use crate::query::EngineRef;
     use crate::engine::EngineError;
 

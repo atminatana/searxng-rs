@@ -6,7 +6,7 @@
 Уже реализованные движки (`google`, `bing`, `duckduckgo`, `wikipedia`,
 `brave`, `yandex`, `yahoo`, `baidu`, `naver`, `startpage`, `google_news`,
 `bing_news`, `google_images`, `bing_images`, `github`, `gitlab`, `npm`,
-`pypi`, `docker_hub`, `crates`, `hackernews`) из списка исключены.
+`pypi`, `docker_hub`, `crates`, `hackernews`, `wikidata`) из списка исключены.
 
 ## Общие / веб-поиск
 - 360search
@@ -176,7 +176,6 @@
 
 ## Энциклопедия / базы знаний
 - mediawiki
-- wikidata
 - wolframalpha_api
 - wolframalpha_noapi
 

@@ -135,7 +135,30 @@ fn stdio_stdout_carries_only_json_rpc() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn stdio_search_returns_local_json_result() {
     let work_dir = tempfile::tempdir().expect("temp dir");
-    let (_fixture, config_path) = common::start_json_fixture(work_dir.path()).await;
+    let (fixture, config_path) = common::start_json_fixture(work_dir.path()).await;
+    let mut config = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&config_path)
+        .expect("open fixture config");
+    writeln!(
+        config,
+        r#"
+[search]
+engine_min_interval = 0
+
+[search.suspended_times]
+access_denied = 0
+
+[[engines.custom]]
+name = "blocked"
+type = "json"
+enabled = true
+search_url = "{}"
+"#,
+        fixture.url("/blocked")
+    )
+    .expect("add blocked fixture");
+    drop(config);
     let mut server = StdioServer::start(work_dir.path(), &config_path);
 
     server.send(&json!({
@@ -150,13 +173,81 @@ async fn stdio_search_returns_local_json_result() {
     assert!(init["result"]["serverInfo"].is_object(), "bad initialize: {init}");
     server.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
 
+    let engines = format!("fixture,blocked,{NONEXISTENT_ENGINE}");
     server.send(&json!({
         "jsonrpc": "2.0", "id": 2, "method": "tools/call",
-        "params": {"name": "search", "arguments": {"query": "rust", "engines": "fixture"}}
+        "params": {"name": "search", "arguments": {
+            "query": "rust", "engines": engines, "include_diagnostics": true
+        }}
     }));
     let response = server.receive_response(2);
-    let results: Vec<Value> = serde_json::from_str(tool_text(&response)).expect("JSON search results");
+    let detailed: Value = serde_json::from_str(tool_text(&response)).expect("JSON search response");
+    let results = detailed["results"].as_array().expect("results array in diagnostic object");
     assert_eq!(results.len(), 1, "{response}");
     assert_eq!(results[0]["title"], "Fixture result");
     assert_eq!(results[0]["url"], "https://example.com/result");
+    assert_eq!(detailed["engine_errors"], json!([{"engine": "blocked", "reason": "Access denied"}]));
+    assert_eq!(detailed["unknown_engines"], json!([NONEXISTENT_ENGINE]));
+    assert!(detailed.get("redirect").is_none());
+
+    for (id, arguments) in [
+        (3, json!({"query": "rust", "engines": engines})),
+        (4, json!({"query": "rust", "engines": engines, "include_diagnostics": false})),
+    ] {
+        server.send(&json!({
+            "jsonrpc": "2.0", "id": id, "method": "tools/call",
+            "params": {"name": "search", "arguments": arguments}
+        }));
+        let response = server.receive_response(id);
+        let legacy: Value = serde_json::from_str(tool_text(&response)).expect("legacy JSON array");
+        assert_eq!(legacy, detailed["results"]);
+    }
+
+    server.send(&json!({
+        "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+        "params": {"name": "search", "arguments": {
+            "query": "rust", "engines": NONEXISTENT_ENGINE, "include_diagnostics": true
+        }}
+    }));
+    let response = server.receive_response(5);
+    let empty: Value = serde_json::from_str(tool_text(&response)).expect("empty diagnostic object");
+    assert_eq!(empty, json!({"results": [], "engine_errors": [], "unknown_engines": [NONEXISTENT_ENGINE]}));
+
+    server.send(&json!({
+        "jsonrpc": "2.0", "id": 6, "method": "tools/call",
+        "params": {"name": "search", "arguments": {"query": "!!ddg rust", "include_diagnostics": true}}
+    }));
+    let response = server.receive_response(6);
+    let redirect: Value = serde_json::from_str(tool_text(&response)).expect("redirect diagnostic object");
+    assert_eq!(redirect, json!({
+        "results": [], "engine_errors": [], "unknown_engines": [], "redirect": "https://duckduckgo.com/?q=rust"
+    }));
+
+    server.send(&json!({
+        "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+        "params": {"name": "search", "arguments": {
+            "query": "!! rust", "engines": engines, "include_diagnostics": true
+        }}
+    }));
+    let response = server.receive_response(7);
+    let lucky: Value = serde_json::from_str(tool_text(&response)).expect("first result diagnostic object");
+    assert_eq!(lucky["redirect"], "https://example.com/result");
+    assert_eq!(lucky["results"], detailed["results"]);
+    assert_eq!(lucky["engine_errors"], detailed["engine_errors"]);
+    assert_eq!(lucky["unknown_engines"], detailed["unknown_engines"]);
+
+    server.send(&json!({
+        "jsonrpc": "2.0", "id": 8, "method": "tools/call",
+        "params": {"name": "search", "arguments": {"query": "!! rust", "engines": engines}}
+    }));
+    assert_eq!(tool_text(&server.receive_response(8)), "redirect: https://example.com/result");
+
+    server.send(&json!({
+        "jsonrpc": "2.0", "id": 9, "method": "tools/call",
+        "params": {"name": "search", "arguments": {
+            "query": "rust", "pageno": 0, "include_diagnostics": true
+        }}
+    }));
+    let response = server.receive_response(9);
+    assert_eq!(response["error"]["code"], -32602);
 }

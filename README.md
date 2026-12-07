@@ -86,11 +86,23 @@ remains, the query's `!bang` or the enabled general engines are used.
 searxng-rs search "query"                    # run a search, text output
 searxng-rs search "query" --json             # JSON output
 searxng-rs search "query" -e bing,duckduckgo # limit engines
+searxng-rs search "!wd Paris :en"            # Wikidata items, descriptions and Q-IDs
 searxng-rs serve [--bind A] [--port N]       # JSON API server (axum) + MCP at /mcp
 searxng-rs mcp                               # MCP server (stdio)
 searxng-rs engines                           # list engines and their status
 searxng-rs config show                       # show merged configuration
 ```
+
+Use `wikidata` in `[engines]` when supplying your own engine list; it is
+already enabled in the shipped configuration.
+
+## MCP search diagnostics
+
+Pass `include_diagnostics: true` to the MCP `search` tool for a JSON object
+containing `results`, `engine_errors` (entries with `engine` and `reason`),
+and `unknown_engines`. Redirects, when present, use `redirect`. The default
+response remains a JSON array for results or a text message for empty
+results and redirects.
 
 ## License
 

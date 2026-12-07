@@ -194,7 +194,7 @@ fn engine_categories(name: &str) -> Vec<String> {
         "google" | "bing" | "brave" | "yandex" | "duckduckgo" | "startpage" | "qwant"
         | "yahoo" => "general",
         "baidu" | "naver" => "general",
-        "wikipedia" => "general",
+        "wikipedia" | "wikidata" => "general",
         "wikcommons" => "images",
         "google_news" | "bing_news" => "news",
         "google_images" | "bing_images" => "images",
@@ -340,6 +340,7 @@ fn default_shortcuts() -> HashMap<String, String> {
     m.insert("brave".to_string(), "brave".to_string());
     m.insert("wp".to_string(), "wikipedia".to_string());
     m.insert("wt".to_string(), "wikipedia".to_string());
+    m.insert("wd".to_string(), "wikidata".to_string());
     m.insert("ya".to_string(), "yandex".to_string());
     m.insert("yh".to_string(), "yahoo".to_string());
     m.insert("gh".to_string(), "github".to_string());
@@ -377,6 +378,20 @@ mod tests {
         assert_eq!(params_with_languages(&["ALL"]).language(), None);
         assert_eq!(params_with_languages(&[""]).language(), None);
         assert_eq!(params_with_languages(&["de-DE"]).language(), Some("de-DE"));
+    }
+
+    #[test]
+    fn wikidata_is_available_in_the_default_and_shipped_configs() {
+        let shipped = toml::from_str(include_str!("../../searxng-rs.toml")).expect("shipped config");
+        for config in [Config::default(), shipped] {
+            let client = HttpClient::from_config(&config).expect("http client");
+            let registry = EngineRegistry::from_config(&config, &client);
+            assert!(config.engines.is_enabled("wikidata"));
+            assert_eq!(registry.get("wikidata").expect("wikidata registered").name(), "wikidata");
+            let query = crate::search::parse_query(&registry, "!wd Paris", 0, 1);
+            assert_eq!(query.get_query(), "Paris");
+            assert_eq!(query.enginerefs[0].name, "wikidata");
+        }
     }
 
     #[test]

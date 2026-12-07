@@ -50,6 +50,7 @@ enabled = true
 bing = { enabled = true, weight = 1.0 }
 duckduckgo = { enabled = true, weight = 1.0 }
 wikipedia = { enabled = true, weight = 1.0 }
+wikidata = { enabled = true, weight = 1.0 }
 yandex = { enabled = true, weight = 1.0 }
 naver = { enabled = true, weight = 1.0 }
 

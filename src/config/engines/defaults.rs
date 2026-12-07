@@ -7,6 +7,7 @@ impl Default for EngineConfig {
         let mut named: HashMap<_, _> = [
             "bing",
             "duckduckgo",
+            "wikidata",
             "yandex",
             "brave",
             "yahoo",

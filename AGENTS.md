@@ -22,8 +22,8 @@ src/
                           browser headers, cookie jar
     xpath_engine.rs     - custom engines driven by XPath expressions
     json_engine.rs      - custom engines driven by JSON-path expressions
-    engines/            - 21 built-in engines (google, google_news, google_images, bing,
-                          bing_news, bing_images, duckduckgo, wikipedia, brave, yandex,
+    engines/            - 22 built-in engines (google, google_news, google_images, bing,
+                          bing_news, bing_images, duckduckgo, wikipedia, wikidata, brave, yandex,
                           yahoo, baidu, naver, startpage, github, gitlab, npm, pypi,
                           docker_hub, crates, hackernews)
   search/
@@ -55,7 +55,7 @@ test_mcp_stdio.py       - live MCP check over stdio (stdlib only)
 ```bash
 cargo build                   # must be warning-free
 cargo clippy --all-targets    # must be 0 warnings / 0 errors
-cargo test                    # 127 tests (123 unit + 4 integration), all offline
+cargo test                    # 131 tests (127 unit + 4 integration), all offline
 cargo run -- search "rust programming" [-e bing,duckduckgo] [--json]
 cargo run -- serve            # JSON API + Streamable HTTP MCP on 127.0.0.1:8888
 cargo run -- serve --bind 0.0.0.0 --port 8080
@@ -107,8 +107,8 @@ precedence over `!bang`; either can fall back to the enabled general engines.
 
 **`[engines]` replaces the built-in engine list entirely**: an engine missing
 from the section is not registered, and MCP reports it as `unknown engine`.
-The shipped `searxng-rs.toml` registers 13 engines that work from the
-development network; google, google_news, google_images (HTTP 403), baidu,
+The shipped `searxng-rs.toml` registers 14 engines. Previously, google,
+google_news, google_images (HTTP 403), baidu,
 startpage (CAPTCHA), pypi (JavaScript challenge), brave and yahoo (timeouts)
 were removed on 2026-10-07 — the code is kept, add a line to re-enable one.
 
@@ -128,6 +128,10 @@ language".
 - **duckduckgo**: the "anomaly" page is mapped to `EngineError::Captcha`.
   Only the first results page is supported; later pages return a pagination
   error without suspending the engine.
+- **wikipedia** uses an identifying User-Agent with the project version and
+  repository URL on its API requests, following Wikimedia's policy.
+- **wikidata** (`!wd`) finds items by label and alias; results include the
+  Q-ID and a link to the item. It uses the same User-Agent as Wikipedia.
 
 ### Trust guards (task `2026-10-07-engine-trust`)
 
@@ -159,7 +163,10 @@ Tools (`tools/list`):
 - **search** — `query` (required; supports `!bang`, `:lang`, `<timeout`),
   `engines` (comma-separated names from `engine_status`; empty names from
   stray commas are ignored; omitted/blank = `!bang` selection or the enabled
-  `general` engines), `language`, `safesearch`, `pageno`. Reply: JSON array of
+  `general` engines), `language`, `safesearch`, `pageno`, `include_diagnostics`.
+  With `include_diagnostics: true`, the text block contains a JSON object with
+  `results`, `engine_errors` (`engine` and `reason`), `unknown_engines`, and
+  `redirect` when applicable. By default the reply is a JSON array of
   results, or `redirect: <url>`, or
   `no results[; unknown engine: a, b][; engine errors: <engine>: <reason>; ...]`
   (reasons include `CAPTCHA required`, `Access denied`, `request timeout`,
@@ -195,7 +202,7 @@ project (`src/engine/engines/<name>.rs` + registration in the engine registry),
 
 ## Status / notes
 
-- Build clean, `cargo clippy` clean, 127 tests pass.
+- Build clean, `cargo clippy` clean, 131 tests pass.
 - Live e2e verified 2026-10-07: CLI `search`, `/healthz`, `/search`, MCP stdio
   and Streamable HTTP (`serve`) `initialize` / `tools/list` /
   `tools/call` for both tools; cache hit, rate-limit wait and suspension

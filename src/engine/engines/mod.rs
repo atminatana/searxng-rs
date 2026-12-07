@@ -24,6 +24,7 @@ pub mod naver;
 pub mod npm;
 pub mod pypi;
 pub mod startpage;
+pub mod wikidata;
 pub mod wikipedia;
 pub mod yahoo;
 pub mod yandex;
@@ -39,6 +40,7 @@ pub fn builtin(spec: &EngineSpec) -> Option<Arc<dyn crate::engine::Engine>> {
         "bing_images" => Arc::new(bing_images::BingImagesEngine::new(spec)),
         "duckduckgo" => Arc::new(duckduckgo::DuckDuckGoEngine::new(spec)),
         "wikipedia" => Arc::new(wikipedia::WikipediaEngine::new(spec)),
+        "wikidata" => Arc::new(wikidata::WikidataEngine::new(spec)),
         "brave" => Arc::new(brave::BraveEngine::new(spec)),
         "yandex" => Arc::new(yandex::YandexEngine::new(spec)),
         "yahoo" => Arc::new(yahoo::YahooEngine::new(spec)),
@@ -56,6 +58,13 @@ pub fn builtin(spec: &EngineSpec) -> Option<Arc<dyn crate::engine::Engine>> {
     };
     Some(engine)
 }
+
+// Wikimedia asks API clients to identify themselves and provide a contact URL.
+const WIKIMEDIA_USER_AGENT: &str = concat!(
+    "searxng-rs/",
+    env!("CARGO_PKG_VERSION"),
+    " (https://github.com/atminatana/searxng-rs)"
+);
 
 /// Common data for all built-in scraped engines.
 pub struct ScrapeEngineBase {

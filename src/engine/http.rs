@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use anyhow::Result;
 use reqwest::cookie::{CookieStore, Jar};
-use reqwest::header::{HeaderMap, ACCEPT, ACCEPT_LANGUAGE, CONTENT_TYPE, COOKIE};
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, ACCEPT_LANGUAGE, CONTENT_TYPE, COOKIE, USER_AGENT};
 
 use crate::config::{Config, Outgoing};
 
@@ -87,9 +87,30 @@ impl HttpClient {
 
     /// Get with a browser-ish header set.
     pub async fn get(&self, url: &str, lang: Option<&str>) -> Result<reqwest::Response, reqwest::Error> {
+        self.get_with_headers(url, lang, default_headers(lang)).await
+    }
+
+    /// Override the default User-Agent for this request only.
+    pub(crate) async fn get_with_user_agent(
+        &self,
+        url: &str,
+        lang: Option<&str>,
+        user_agent: HeaderValue,
+    ) -> Result<reqwest::Response, reqwest::Error> {
+        let mut headers = default_headers(lang);
+        headers.insert(USER_AGENT, user_agent);
+        self.get_with_headers(url, lang, headers).await
+    }
+
+    async fn get_with_headers(
+        &self,
+        url: &str,
+        lang: Option<&str>,
+        headers: HeaderMap,
+    ) -> Result<reqwest::Response, reqwest::Error> {
         tracing::trace!(target: "searxng_rs::http", method = "GET", url, lang = ?lang, cookies = 0, "request");
         let start = Instant::now();
-        let result = self.client.get(url).headers(default_headers(lang)).send().await;
+        let result = self.client.get(url).headers(headers).send().await;
         let elapsed = start.elapsed();
         match &result {
             Ok(resp) => tracing::trace!(target: "searxng_rs::http", method = "GET", url, lang = ?lang, status = resp.status().as_u16(), final_url = %resp.url(), content_length = ?resp.content_length(), content_type = ?resp.headers().get(CONTENT_TYPE).and_then(|h| h.to_str().ok()), elapsed = ?elapsed, "response"),

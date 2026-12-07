@@ -49,7 +49,8 @@ pub async fn start_json_fixture(work_dir: &Path) -> (LoopbackServer, PathBuf) {
                 })),
             )
         }),
-    );
+    )
+    .route("/blocked", get(|| async { StatusCode::FORBIDDEN }));
     let server = LoopbackServer::start(router).await;
     let config_path = work_dir.join("searxng-rs.toml");
     std::fs::write(
