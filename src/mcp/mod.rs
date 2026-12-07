@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Mcp;
 use crate::engine::{EngineRegistry, EngineSpec};
-use crate::query::EngineRef;
+use crate::query::select_engine_refs;
 use crate::search::{parse_query, EngineOutcome, SearchEngine, SearchQuery};
 
 /// Arguments of the `search` MCP tool.
@@ -203,27 +203,6 @@ fn compare_by_popularity(a: &str, b: &str) -> Ordering {
     (rank(a), a).cmp(&(rank(b), b))
 }
 
-/// Engines for a `search` call: the explicit `engines` list wins. Empty
-/// names (stray commas, blanks) are dropped; when no name is left, or the
-/// list is omitted, the `!bang` selection from the query is used (an empty
-/// result means "the enabled general engines" to the orchestrator).
-fn select_engine_refs(requested: Option<&str>, bang_refs: Vec<EngineRef>) -> Vec<EngineRef> {
-    let requested_refs: Vec<EngineRef> = requested
-        .unwrap_or_default()
-        .split(',')
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-        .map(|name| EngineRef {
-            name: name.to_string(),
-            category: "none".to_string(),
-        })
-        .collect();
-    if requested_refs.is_empty() {
-        return bang_refs;
-    }
-    requested_refs
-}
-
 /// Requested engine names that are not in the registry (not configured in
 /// `[engines]` or misspelled), in request order, without duplicates.
 fn find_unknown_engines(query: &SearchQuery, registry: &EngineRegistry) -> Vec<String> {
@@ -310,6 +289,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::query::EngineRef;
     use crate::engine::EngineError;
 
     fn outcome(engine: &str, error: Option<EngineError>) -> EngineOutcome {

@@ -34,6 +34,7 @@ max_request_timeout = 10.0
 
 [search]
 safesearch = 0               # default for CLI, HTTP API and MCP; can be overridden per search
+default_timeout = 5.0        # base search budget; engine timeouts may raise it
 max_page = 50               # accepted result pages: 1 through max_page
 cache_ttl = 300.0            # engine results cache, seconds (0 = off)
 engine_min_interval = 1.0    # min. interval between requests to one engine (0 = off)
@@ -76,6 +77,10 @@ contain `allowed_formats` and `autocomplete`; these keys are ignored and do not
 appear in `config show`.
 
 ## CLI
+
+A nonempty `--engines` list overrides `!bang` engine selection, just like
+`engines` in the HTTP API and MCP. Blank list entries are ignored; if no name
+remains, the query's `!bang` or the enabled general engines are used.
 
 ```text
 searxng-rs search "query"                    # run a search, text output

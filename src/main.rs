@@ -12,6 +12,7 @@ use tracing_subscriber::EnvFilter;
 use searxng_rs::config::Config;
 use searxng_rs::engine::http::HttpClient;
 use searxng_rs::engine::EngineRegistry;
+use searxng_rs::query::select_engine_refs;
 use searxng_rs::search::{parse_query, SearchEngine, SearchQuery};
 
 /// Metasearch engine (Rust port of SearXNG).
@@ -56,8 +57,8 @@ enum Command {
         /// (e.g. `<3` seconds).
         query: String,
         /// Query only these engines (comma-separated names, see `engines`).
-        /// Ignored when the query selects engines with a !bang.
-        /// Default: the enabled `general` engines.
+        /// Overrides !bang selection when the list contains at least one name.
+        /// Default: !bang selection or the enabled `general` engines.
         #[arg(short = 'e', long, value_name = "NAMES")]
         engines: Option<String>,
         /// Print the full response as JSON instead of plain text.
@@ -166,17 +167,7 @@ async fn main() -> anyhow::Result<()> {
             sq.redirect_to_first_result = rq.redirect_to_first_result;
             sq.external_bang = rq.external_bang.clone();
             sq.timeout_limit = rq.timeout_limit;
-            if !rq.enginerefs.is_empty() {
-                sq.enginerefs = rq.enginerefs;
-            } else if let Some(filter) = engines {
-                sq.enginerefs = filter
-                    .split(',')
-                    .map(|name| searxng_rs::query::EngineRef {
-                        name: name.trim().to_string(),
-                        category: "none".to_string(),
-                    })
-                    .collect();
-            }
+            sq.enginerefs = select_engine_refs(engines.as_deref(), rq.enginerefs);
 
             let resp = search.search(&sq).await?;
 

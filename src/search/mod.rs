@@ -5,6 +5,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use anyhow::Context;
 use futures::stream::{FuturesUnordered, StreamExt};
 use tokio::time::Instant;
 
@@ -164,9 +165,11 @@ impl SearchEngine {
             &engine_refs,
             &self.registry,
             query.timeout_limit,
+            self.config.search.default_timeout,
             self.config.server.max_request_timeout,
         );
         tracing::trace!(target: "searxng_rs::search", timeout_s = timeout, max_request_timeout = self.config.server.max_request_timeout, "resolved timeout");
+        let timeout = Duration::try_from_secs_f32(timeout.max(0.1)).context("invalid search timeout")?;
 
         // 3. Fire all engine requests in parallel.
         let mut tasks = FuturesUnordered::new();
@@ -194,7 +197,6 @@ impl SearchEngine {
                 category: cat.clone(),
             };
             let engine_name = engineref.name.clone();
-            let timeout = Duration::from_secs_f32(timeout.max(0.1));
             tasks.push(async move {
                 let start = Instant::now();
                 let result = self.run_engine(engine, &engine_name, &eparams, timeout).await;
@@ -288,12 +290,13 @@ fn resolve_timeout(
     engine_refs: &[EngineRef],
     registry: &EngineRegistry,
     query_timeout: Option<f32>,
+    configured_default_timeout: f32,
     max_request_timeout: f32,
 ) -> f32 {
-    let mut default_timeout = 5.0_f32;
+    let mut default_timeout = configured_default_timeout;
     for engineref in engine_refs {
-        if let Some(engine) = registry.get(&engineref.name) {
-            default_timeout = default_timeout.max(engine.timeout().unwrap_or(5.0));
+        if let Some(timeout) = registry.get(&engineref.name).and_then(|engine| engine.timeout()) {
+            default_timeout = default_timeout.max(timeout);
         }
     }
     let resolved = match (max_request_timeout.is_finite(), query_timeout) {
@@ -403,10 +406,21 @@ mod tests {
 
     #[test]
     fn timeout_resolution() {
-        // default engine timeout wins when no constraints
-        assert_eq!(resolve_timeout(&[], &EngineRegistry::empty(), None, 10.0), 5.0);
-        // max_request_timeout caps it
-        // user query timeout is the strictest
+        let empty_registry = EngineRegistry::empty();
+        assert_eq!(resolve_timeout(&[], &empty_registry, None, 2.0, 10.0), 2.0);
+
+        let config = Config::default();
+        let client = HttpClient::from_config(&config).expect("http client");
+        let registry = EngineRegistry::from_config(&config, &client);
+        let engines = [EngineRef { name: "google".to_string(), category: "none".to_string() }];
+
+        assert_eq!(resolve_timeout(&engines, &registry, None, 2.0, 10.0), 6.0);
+        assert_eq!(resolve_timeout(&engines, &registry, None, 7.0, 10.0), 7.0);
+        assert_eq!(resolve_timeout(&engines, &registry, None, 2.0, 4.0), 4.0);
+        assert_eq!(resolve_timeout(&engines, &registry, Some(1.0), 2.0, 10.0), 1.0);
+        assert_eq!(resolve_timeout(&engines, &registry, Some(8.0), 2.0, 10.0), 8.0);
+        assert_eq!(resolve_timeout(&engines, &registry, Some(12.0), 2.0, 10.0), 10.0);
+        assert_eq!(resolve_timeout(&engines, &registry, Some(8.0), 2.0, f32::INFINITY), 6.0);
     }
 }
 
@@ -588,6 +602,20 @@ mod guard_tests {
 
         assert_eq!(second.results.len(), 1);
         assert_eq!(engine.calls(), 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn configured_default_timeout_limits_rate_limit_wait() {
+        let mut config = quiet_config();
+        config.search.default_timeout = 1.0;
+        config.search.engine_min_interval = 2.0;
+        let (engine, search) = search_engine(vec![one_result(), one_result()], config);
+
+        let first = search.search(&query()).await.expect("first search");
+        assert_eq!(first.results.len(), 1);
+        let second = search.search(&query()).await.expect("second search");
+        assert!(matches!(second.outcomes[0].error, Some(EngineError::RateLimited(_))));
+        assert_eq!(engine.calls(), 1, "the second call cannot wait for its slot");
     }
 
     #[tokio::test(start_paused = true)]

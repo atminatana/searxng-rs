@@ -8,3 +8,4 @@
 | [0004](0004-config-sections.md) | Разбиение конфигурации по секциям | Accepted |
 | [0005](0005-search-page-limit.md) | Общая проверка номера страницы | Accepted |
 | [0006](0006-cross-platform-offline-ci.md) | CI на Windows и Linux с локальными источниками | Accepted |
+| [0007](0007-search-timeout-and-selection.md) | Общий бюджет и приоритет выбора движков | Accepted |

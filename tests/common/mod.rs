@@ -63,7 +63,7 @@ debug = true
 name = "fixture"
 type = "json"
 enabled = true
-categories = ["general"]
+categories = ["it"]
 search_url = "{}?q={{query}}"
 results_query = "items"
 title_query = "title"

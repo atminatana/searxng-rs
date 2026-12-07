@@ -12,6 +12,25 @@ pub struct EngineRef {
     pub category: String,
 }
 
+/// Use a nonempty explicit engine list first, then the engines selected by bangs.
+/// An empty result lets the search layer pick its default engines.
+pub fn select_engine_refs(requested: Option<&str>, bang_refs: Vec<EngineRef>) -> Vec<EngineRef> {
+    let requested_refs: Vec<EngineRef> = requested
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(|name| EngineRef {
+            name: name.to_string(),
+            category: "none".to_string(),
+        })
+        .collect();
+    if requested_refs.is_empty() {
+        return bang_refs;
+    }
+    requested_refs
+}
+
 /// A known language code the user can force with `:lang`. Simplified subset of
 /// SearXNG's `sxng_locales` plus a generic ISO-639-1 acceptance fallback.
 pub const KNOWN_LANGUAGE_CODES: &[&str] = &[

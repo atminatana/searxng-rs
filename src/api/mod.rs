@@ -17,6 +17,7 @@ use serde_json::{json, Value};
 
 use crate::config::Config;
 use crate::engine::EngineRegistry;
+use crate::query::select_engine_refs;
 use crate::search::{parse_query, InvalidPage, SearchEngine, SearchQuery, SearchResponse};
 
 /// Shared application state.
@@ -108,19 +109,7 @@ async fn search(
     sq.redirect_to_first_result = rq.redirect_to_first_result;
     sq.external_bang = rq.external_bang.clone();
     sq.timeout_limit = rq.timeout_limit;
-    if let Some(filter) = params.engines {
-        if !filter.trim().is_empty() {
-            sq.enginerefs = filter
-                .split(',')
-                .map(|name| crate::query::EngineRef {
-                    name: name.trim().to_string(),
-                    category: "none".to_string(),
-                })
-                .collect();
-        }
-    } else if !rq.enginerefs.is_empty() {
-        sq.enginerefs = rq.enginerefs;
-    }
+    sq.enginerefs = select_engine_refs(params.engines.as_deref(), rq.enginerefs);
     if let Some(lang) = params.language {
         sq.languages = vec![lang];
     }
@@ -155,16 +144,16 @@ async fn search(
         return r;
     }
 
-    let payload = search_api_payload(&resp);
+    let payload = search_api_payload(&sq.query, &resp);
     let r = Json(payload).into_response();
     tracing::info!("[RESP] api::search -> 200, results={}, time={:.3}s", resp.results.len(), start.elapsed().as_secs_f64());
     r
 }
 
 /// Produce a response shaped like SearXNG's `format=json` output.
-fn search_api_payload(resp: &SearchResponse) -> Value {
+fn search_api_payload(query: &str, resp: &SearchResponse) -> Value {
     json!({
-        "query": resp.results.first().map(|r| r.engine.as_str()).unwrap_or(""),
+        "query": query,
         "number_of_results": resp.results.len(),
         "results": resp.results,
         "suggestions": resp.suggestions,

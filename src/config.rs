@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -41,6 +42,8 @@ impl Config {
 
     pub fn validate(&mut self) -> Result<()> {
         anyhow::ensure!(self.search.max_page > 0, "search.max_page must be at least 1");
+        Duration::try_from_secs_f32(self.search.default_timeout)
+            .context("invalid search.default_timeout")?;
         self.engines.validate()?;
         Ok(())
     }
@@ -134,6 +137,16 @@ results_query = "items"
             let effective = toml::to_string(&config).unwrap();
             let reloaded: Config = toml::from_str(&effective).unwrap();
             assert!(matches!(reloaded.engines.custom[0].kind, CustomEngineKind::Json));
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_default_timeouts() {
+        for value in ["inf", "nan", "-1.0", "1e30"] {
+            let raw = format!("[search]\ndefault_timeout = {value}");
+            let mut config: Config = toml::from_str(&raw).unwrap();
+            let error = config.validate().expect_err("invalid base timeout was accepted");
+            assert!(error.to_string().contains("search.default_timeout"), "{error}");
         }
     }
 

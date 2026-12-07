@@ -10,7 +10,7 @@ max_request_timeout = 10.0
 
 [search]
 safesearch = 0
-default_timeout = 5.0
+default_timeout = 5.0        # base search budget in seconds, before engine and request settings
 max_page = 50               # highest result page accepted by CLI, HTTP API and MCP
 # Engine suspension after a timeout / network error: min(max, ban), seconds.
 ban_time_on_fail = 5
