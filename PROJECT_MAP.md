@@ -57,10 +57,10 @@ python test_mcp_stdio.py --config searxng-rs.toml [--engines bing]   # mcp (stdi
 
 ## Серверный логирование (2026-09-23)
 - Библиотека: `tracing` + `tracing-subscriber` (уже были в Cargo.toml)
-- Базовая конфигурация: `init_tracing(debug, log_path, is_stdio_mcp)` в `main.rs`
-- Вывод идёт в **две цели** одновременно: консоль (с ANSI-цветом) и файл `searxng-rs.log` (без ANSI)
+- Базовая конфигурация: `init_tracing(debug, is_stdio_mcp)` в `main.rs`
+- Консоль используется в обеих сборках. Файл `searxng-rs.log` (без ANSI) открывается только в отладочной сборке.
 - Консоль = stdout для всех команд, **кроме `mcp` (stdio)**: там stdout — канал JSON-RPC, поэтому логи идут в stderr без ANSI (2026-10-07, фикс «bing не отвечает через MCP»; регрессия — `tests/mcp_stdio.rs`)
-- Файл создаётся через `File::create` — **перезаписывается (truncate) при каждом запуске**
+- Отладочная сборка перезаписывает файл при старте; релизная его не открывает.
 - Фильтр детерминированный: `EnvFilter::new("searxng_rs={level},reqwest=warn")`, level = trace при `general.debug = true`, иначе info (`RUST_LOG` не влияет)
 - Логируются: `api::search`, `api::config`, `mcp::search`, `mcp::engine_status`, `search::SearchEngine::search` (TRACE: исходы движков, кэш, ожидание слота), движки (`[CALL]/[RESP] engine::<name>`), `WARN [ENGINE] <name> suspended`
 - Формат консоли: `{LEVEL}  [{PREFIX}] {message}` — INFO (синий), WARN (жёлтый), ERROR (красный)

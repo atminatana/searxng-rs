@@ -6,11 +6,11 @@
 ## Описание
 Добавлено цветное логирование работы сервера через `tracing` + `tracing-subscriber` (уже были зависимостями проекта). Все серверные функции теперь логируют вызов с аргументами и ответ со сводкой.
 
-Логи выводятся **одновременно в две цели**:
+Цели логирования:
 - **консоль** — с ANSI-цветом (для терминала). Для всех команд это stdout, кроме `mcp` (stdio-транспорт): там stdout занят JSON-RPC, и спецификация MCP запрещает писать туда что-либо ещё, поэтому логи идут в **stderr без ANSI**;
-- **файл `searxng-rs.log`** — без ANSI-кодов (рабочая директория процесса).
+- **файл `searxng-rs.log`** — дополнительный журнал отладочной сборки, без ANSI-кодов, в рабочей директории процесса.
 
-Файл открывается через `std::fs::File::create` при старте, поэтому **перезаписывается (truncate) при каждом новом запуске** — старые логи не накапливаются.
+Отладочная сборка открывает файл через `std::fs::File::create` при старте и перезаписывает его. Релизная сборка (`cargo build --release`) файл не открывает, даже если `general.debug = true`: этот ключ меняет только уровень логирования.
 
 ## Формат вывода
 
@@ -37,12 +37,11 @@ WARN  [RESP] api::search -> 400, time=0.001s
 ## Изменённые файлы
 
 ### `src/main.rs`
-- `init_tracing(debug, log_path, is_stdio_mcp)` — переписан на композицию слоёв через `tracing_subscriber::registry()`:
+- `init_tracing(debug, is_stdio_mcp)` формирует слои через `tracing_subscriber::registry()`:
   - слой консоли — stdout с `.with_ansi(true)`; в режиме `mcp` (stdio) — stderr с `.with_ansi(false)` (2026-10-07); `.with_level(true)`, `.with_target(false)`;
-  - слой файла — `.with_writer(Mutex::new(File::create(log_path)?))`, `.with_ansi(false)`, `.with_level(true)`, `.with_target(false)`;
+  - слой файла подключается только при `debug_assertions`;
   - фильтр — `EnvFilter::new("searxng_rs={level},reqwest=warn")` (детерминированный, `RUST_LOG` больше не перекрывает);
   - импорты `SubscriberExt` / `SubscriberInitExt` для `.with()` / `.init()`.
-- Вызов в `main()`: `init_tracing(config.general.debug, Path::new("searxng-rs.log"), matches!(cli.command, Command::Mcp))?`.
 - `.gitignore` — добавлен `searxng-rs.log`.
 
 ### `src/api/mod.rs`

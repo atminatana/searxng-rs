@@ -12,7 +12,7 @@ architectural decisions live in `docs/adr/`.
 src/
   lib.rs                - module wiring (api, config, engine, mcp, query, search)
   main.rs               - CLI entry point (search / serve / mcp / engines / config show)
-                          + tracing setup (console + searxng-rs.log)
+                          + tracing setup (console, plus searxng-rs.log in debug builds)
   config.rs             - TOML loading, Config, and public config types
   config/               - application, search, and engine config sections (ADR 0004)
   query.rs              - RawTextQuery: parsing of !bang / :filter / <timeout> syntax
@@ -81,8 +81,9 @@ the server itself (see "Trust guards").
 
 ## Logging
 
-`tracing` to the console and to `searxng-rs.log` in the working directory
-(truncated on every start; `general.debug = true` switches to TRACE). In
+`tracing` to the console in all builds. Debug builds also write `searxng-rs.log`
+in the working directory and truncate it on every start. Release builds do
+not open the file. `general.debug = true` switches to TRACE. In
 `mcp` (stdio) mode the console log goes to **stderr without ANSI** — stdout is
 the JSON-RPC channel and must carry nothing else (`tests/mcp_stdio.rs` guards
 this). Details: `docs/server-logging.md`.

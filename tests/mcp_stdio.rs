@@ -33,7 +33,7 @@ impl StdioServer {
             .arg("--config")
             .arg(config_path)
             .arg("mcp")
-            // The server creates `searxng-rs.log` in its working directory.
+            // Debug builds write `searxng-rs.log` in their working directory.
             .current_dir(work_dir)
             // Ignore inherited proxy settings for the loopback fixture.
             .env("no_proxy", "127.0.0.1")
@@ -130,6 +130,14 @@ fn stdio_stdout_carries_only_json_rpc() {
         tool_text(&search),
         format!("no results; unknown engine: {NONEXISTENT_ENGINE}")
     );
+
+    let log_path = work_dir.path().join("searxng-rs.log");
+    if cfg!(debug_assertions) {
+        let log = std::fs::read_to_string(log_path).expect("debug build writes a log file");
+        assert!(log.contains("mcp::search"));
+    } else {
+        assert!(!log_path.exists(), "release build must not create a log file");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
